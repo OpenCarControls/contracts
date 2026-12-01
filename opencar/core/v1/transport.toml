@@ -98,3 +98,49 @@ reassembly_timeout_ms = 2000
 pairing = "Recommended before enabling control commands."
 mtu = "Request ble.payload.att_mtu after connecting. Chunk data size is the negotiated MTU minus 5 bytes (3 ATT + 2 chunk header)."
 fragmentation = "Every message is sent as chunks with a 2-byte header (LAST flag + 7-bit index, message sequence number) followed by the message and its CRC-32, up to ble.payload.max_message_bytes reassembled. Partial messages are discarded on disconnect, index gap, sequence mismatch, timeout or CRC mismatch. See docs/ble-fragmentation.md."
+
+[secure_channel]
+# The end-to-end encrypted channel between a client (the app) and the device,
+# the same on every transport that carries it (LAN, MQTT relay). See
+# docs/secure-channel.md and its test vectors, docs/secure-channel-vectors.json.
+protocol = "Noise_IK_25519_ChaChaPoly_BLAKE2s"
+# The prologue is this label, a 0x00 byte, then the device key ID (ASCII).
+prologue_label = "opencar/secure/1"
+# The device key ID is the lowercase hex of the first key_id_bytes bytes of the
+# BLAKE2s-256 hash of the device's static public key.
+key_id_bytes = 10
+# Frame byte 0. 4 is reserved for the sealed retained state.
+frame_type_handshake_init = 1
+frame_type_handshake_response = 2
+frame_type_transport = 3
+frame_type_unknown_session = 5
+# Frame bytes 1-4: the session ID, chosen at random by the client.
+session_id_bytes = 4
+# Transport frames: an explicit big-endian counter (the Noise nonce) follows
+# the session ID.
+counter_bytes = 8
+# Transport frames the receiver accepts out of order, behind the highest
+# counter it has seen. Anything older, or seen before, is dropped.
+replay_window = 64
+# Largest plaintext of one transport frame: one encoded AppToDevice or
+# DeviceToApp, the same limit as BLE (ble.payload.max_message_bytes).
+max_plaintext_bytes = 4096
+# Stream transports (TCP) prefix each frame with its length, big-endian.
+stream_length_prefix_bytes = 2
+# Sessions the device keeps at once, and per client. When full, a new session
+# replaces the one idle the longest (the same client's first, see the doc).
+max_sessions = 4
+max_sessions_per_client = 2
+# A session with no valid transport frame in either direction for this long
+# ends.
+idle_timeout_seconds = 300
+# A session ends this long after its handshake, or after this many transport
+# frames in one direction, whichever comes first. The client handshakes again
+# before reaching either.
+max_session_seconds = 3600
+max_session_messages = 1000000
+# How long the client waits for the handshake response before it gives up
+# (the device stays silent for a key it doesn't know).
+handshake_timeout_ms = 10000
+# Longest EnrollClientKeyCommand.label, in UTF-8 bytes.
+max_client_label_bytes = 32
