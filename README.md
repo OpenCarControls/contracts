@@ -19,6 +19,8 @@ This project uses an **Envelope Pattern** to route messages.
 2. **`opencar/cars/<platform>/v1/*.proto` (The Payload):** Contains the actual, highly-specific state and commands for a given vehicle. These are compiled into raw bytes and placed inside the core envelope.
 3. **`opencar/core/v1/transport.toml` (Transport Bindings):** Defines cross-repo transport details that are not protobuf messages themselves but still must stay in sync, such as MQTT topic templates, BLE GATT service/characteristic UUIDs and the BLE message size limit (`ble.payload`) and chunk framing (`ble.fragmentation`, see [`docs/ble-fragmentation.md`](docs/ble-fragmentation.md)).
 
+4. **[`docs/secure-channel.md`](docs/secure-channel.md) (Secure Channel):** The end-to-end encrypted channel (Noise `IK`) that carries the same messages over the LAN and an MQTT relay, the device identity and client keys it uses (exchanged over BLE with `EnrollClientKeyCommand`), and its [test vectors](docs/secure-channel-vectors.json).
+
 This allows the core firmware to route messages without needing to understand the contents of the payload, keeping the codebase modular. The `platform_id` allows the final destination (like the mobile app) to know which schema to use for decoding.
 
 ## 🛠️ How to Use This Repository

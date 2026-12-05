@@ -46,6 +46,13 @@ message SystemState {
   // subscribes. Each update carries every bus the device reports on; a bus
   // whose driver doesn't report its health is absent.
   map<uint32, CanBusHealth> can_bus_health = 9;
+
+  // The device's identity for the secure channel (docs/secure-channel.md): its
+  // static public key and key ID. BLE only, never over another transport: the
+  // app pins it per paired vehicle, so it must come from the bonded link. Sent
+  // with can_access. Unset on a firmware without the secure channel, or while
+  // the device has no random source to create its key.
+  optional DeviceIdentity device_identity = 10;
 }
 
 // This contains a single system command.
@@ -98,6 +105,10 @@ message SystemCommand {
 
     // Ends the validation session the sending phone started.
     CancelPhoneValidationCommand cancel_phone_validation = 13;
+
+    // Enrolls a client's public key for the secure channel. BLE only, from a
+    // validated phone. Answered with SystemCommandResult.device_identity.
+    EnrollClientKeyCommand enroll_client_key = 14;
   }
 }
 
@@ -455,6 +466,13 @@ message PairedPhone {
 
   // This is the phone that sent the command.
   bool is_requester = 3;
+
+  // The phone has a client key enrolled (EnrollClientKeyCommand), so it can
+  // reach the device over the secure channel (LAN, relay) as well as BLE.
+  bool remote_key_enrolled = 4;
+
+  // The label the phone enrolled its key with, empty when no key is enrolled.
+  string remote_key_label = 5;
 }
 
 // The bonded phones.
@@ -514,6 +532,11 @@ message SystemCommandResult {
     // For any phone validation command refused for another reason than a
     // wrong code.
     PhoneValidationRefusal validation_refusal = 4;
+
+    // For EnrollClientKeyCommand: the device's identity, which the client pins
+    // for the secure channel. Lets the app enroll without waiting for a
+    // SystemState.
+    DeviceIdentity device_identity = 5;
   }
 }
 
@@ -559,4 +582,65 @@ enum CanBusStatus {
   CAN_BUS_STATUS_NO_VALID_FRAMES = 4;
   // The controller went bus-off and is being restarted.
   CAN_BUS_STATUS_BUS_OFF = 5;
+}
+
+// The device's long-term identity for the secure channel (see
+// docs/secure-channel.md). The device creates it at first boot and keeps it
+// across bond resets and ClearPairedPhonesCommand: it belongs to the device,
+// not to its owner. Erasing the device's flash creates a new one, and the app
+// must then treat the device as a new one (the phones pair again anyway).
+message DeviceIdentity {
+  // The device's X25519 static public key, 32 bytes. The client pins it per
+  // paired vehicle and uses it as the responder's static key of the Noise IK
+  // handshake.
+  bytes public_key = 1;
+
+  // The device key ID: lowercase hex of the first 10 bytes of the BLAKE2s-256
+  // hash of public_key (20 characters). A short, stable name for the device,
+  // part of the secure channel's prologue. Not a phone's device_id (the `ble:`
+  // ID of PairedPhone).
+  string key_id = 2;
+}
+
+// What kind of client a key belongs to.
+enum ClientKind {
+  // Unknown. The device refuses it.
+  CLIENT_KIND_UNSPECIFIED = 0;
+  // The sending phone's own key. Its client ID is the phone's device_id (the
+  // `ble:` ID), so the channel's commands get the same checks as the phone's
+  // BLE ones.
+  CLIENT_KIND_PHONE = 1;
+  // A hub (Home Assistant), enrolled by a validated phone on its behalf.
+  // Reserved: the device refuses it until hubs are specified.
+  CLIENT_KIND_HUB = 2;
+}
+
+// Enrolls a client's X25519 static public key, so the client can open the
+// secure channel (docs/secure-channel.md) with the device. BLE only: never
+// accepted through the secure channel or MQTT, since keys are exchanged over
+// a bonded link. Answered with SystemCommandResult.device_identity.
+//
+// With kind = CLIENT_KIND_PHONE the key belongs to the sending phone, which
+// must be validated for the identified car (otherwise
+// COMMAND_STATUS_CODE_REJECTED_NOT_VALIDATED). Enrolling again replaces that
+// phone's key. Any other kind is refused (COMMAND_STATUS_CODE_FAILED), and so
+// is a key that isn't 32 bytes or a label longer than
+// secure_channel.max_client_label_bytes (transport.toml).
+//
+// Revocation: a phone's key goes away with its bond, so it is dropped when the
+// phone is removed (RemovePairedPhoneCommand), when every phone is removed
+// (ClearPairedPhonesCommand), when the bonds are reset (power-cycle reset) and
+// when the phone pairs again. A phone that loses its validation (another car
+// approved) keeps its key, but can't send vehicle commands through the channel,
+// exactly as over BLE. Its open sessions end when its key is removed.
+message EnrollClientKeyCommand {
+  // The client's X25519 static public key, 32 bytes.
+  bytes public_key = 1;
+
+  // Whose key it is.
+  ClientKind kind = 2;
+
+  // Shown in the phone list (PairedPhone.remote_key_label), e.g. the phone's
+  // model. UTF-8, at most secure_channel.max_client_label_bytes bytes.
+  string label = 3;
 }
