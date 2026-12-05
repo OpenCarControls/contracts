@@ -21,6 +21,8 @@ This project uses an **Envelope Pattern** to route messages.
 
 4. **[`docs/secure-channel.md`](docs/secure-channel.md) (Secure Channel):** The end-to-end encrypted channel (Noise `IK`) that carries the same messages over the LAN and an MQTT relay, the device identity and client keys it uses (exchanged over BLE with `EnrollClientKeyCommand`), and its [test vectors](docs/secure-channel-vectors.json).
 
+5. **[`docs/lan.md`](docs/lan.md) (LAN Direct):** How the app reaches the device on the local network with no server: the TCP connection that carries the secure channel, and discovery by mDNS and a UDP probe (`[lan]` in `transport.toml`).
+
 This allows the core firmware to route messages without needing to understand the contents of the payload, keeping the codebase modular. The `platform_id` allows the final destination (like the mobile app) to know which schema to use for decoding.
 
 ## 🛠️ How to Use This Repository
