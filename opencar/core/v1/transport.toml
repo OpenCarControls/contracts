@@ -4,6 +4,69 @@
 command_topic_template = "opencar/{client_id}/cmd"
 data_topic_template = "opencar/{client_id}/data"
 
+[lan]
+# LAN direct: the app connects straight to the device on the local network
+# over TCP and talks to it through the secure channel ([secure_channel]), with
+# no server. See docs/lan.md.
+# TCP port the device listens on. Frames use the stream framing of
+# [secure_channel] (a 2-byte big-endian length before each frame).
+tcp_port = 4734
+# LAN connections the device accepts at once.
+max_clients = 2
+# Version of the LAN discovery formats and of the secure channel they lead to:
+# the mDNS "v" TXT value and the version byte of the UDP probe and reply.
+protocol_version = 1
+# How long (ms) the app waits for a TCP connection before trying the next
+# address.
+connect_timeout_ms = 3000
+# The app sends an empty transport frame (a keepalive) when it has sent nothing
+# on its session for this long, so the session doesn't idle out.
+keepalive_seconds = 60
+# The device sends each session a system state at least this often (ms), even
+# when nothing changed.
+system_state_repeat_ms = 5000
+# The app treats a connection that has received no frame for this long (ms) as
+# dropped, closes it and looks for the device again: three system state repeats.
+receive_timeout_ms = 15000
+# The order the app tries to find the device. It stops at the first address
+# where the handshake with the pinned device key succeeds. An address the user
+# entered replaces the whole list: the app tries it alone.
+discovery_order = ["mdns", "udp_probe", "last_known_address"]
+
+[lan.mdns]
+# DNS-SD service type the device announces. The instance name is the device's
+# BLE name; the app matches on the "id" TXT value, never on the name.
+service = "_opencar._tcp"
+# TXT keys: "id" is the device key ID ([secure_channel] key_id_bytes, hex),
+# "v" is protocol_version in decimal. Nothing else (no car platform).
+txt_key_device_id = "id"
+txt_key_version = "v"
+# How long (ms) the app browses before moving on to the UDP probe.
+browse_timeout_ms = 3000
+
+[lan.udp_discovery]
+# For networks that filter multicast. The app broadcasts a probe to this UDP
+# port; a device answers the sender with a reply. Raw bytes, not protobuf, so
+# the device answers without decoding: see docs/lan.md.
+port = 4735
+# Probe: probe_magic (ASCII), protocol_version (1 byte), then the wanted device
+# key ID (the key_id_bytes raw bytes, not hex), all zero for "any device".
+# Always probe_bytes long; anything else is ignored.
+probe_magic = "OCDQ"
+probe_bytes = 15
+# Reply: reply_magic (ASCII), protocol_version (1 byte), the device key ID (raw
+# bytes), then tcp_port (2 bytes, big-endian).
+reply_magic = "OCDR"
+reply_bytes = 17
+# Replies the device sends per second at most, all senders together; probes
+# beyond that are ignored.
+max_replies_per_second = 4
+# The app sends probe_count probes, probe_interval_ms apart, and waits
+# reply_timeout_ms after the last one.
+probe_count = 3
+probe_interval_ms = 500
+reply_timeout_ms = 1000
+
 [ble.service]
 name = "Open Car Control"
 uuid = "1acff001-229b-4d38-a5d2-9af1d9b11f00"
@@ -144,3 +207,7 @@ max_session_messages = 1000000
 handshake_timeout_ms = 10000
 # Longest EnrollClientKeyCommand.label, in UTF-8 bytes.
 max_client_label_bytes = 32
+# Handshake inits the device processes per second at most, all transports
+# together; the rest are dropped unanswered. Bounds the X25519 work anyone who
+# can reach a transport (the LAN, the relay's broker) can make it do.
+max_handshake_inits_per_second = 8

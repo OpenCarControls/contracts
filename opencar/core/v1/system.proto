@@ -53,6 +53,15 @@ message SystemState {
   // with can_access. Unset on a firmware without the secure channel, or while
   // the device has no random source to create its key.
   optional DeviceIdentity device_identity = 10;
+
+  // The device's address on its local network, as "ip:port" (IPv4 for now),
+  // where it accepts LAN connections (docs/lan.md). Set while the device has a
+  // LAN listener and an address, unset otherwise. Sent over BLE and through the
+  // secure channel, when the app subscribes or a session starts and whenever it
+  // changes, so the app keeps its last known address fresh. Only a hint for
+  // finding the device: the handshake against the pinned device key is what
+  // authenticates it.
+  optional string lan_address = 11;
 }
 
 // This contains a single system command.
