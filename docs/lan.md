@@ -76,5 +76,5 @@ reply:               4f434452 01 9b4174fd65e9e12b71a9 127e
 
 ## Limits
 
-- The device has one network uplink per build: a build whose uplink is LTE has no LAN.
+- The LAN needs WiFi. A device with both WiFi and LTE listens on its WiFi network only, while it is joined to it; a device with LTE alone has no LAN.
 - Routers with client isolation (common on guest networks) block both discovery and the connection. The app then can't reach the device over the LAN, and falls back to the relay if there is one.

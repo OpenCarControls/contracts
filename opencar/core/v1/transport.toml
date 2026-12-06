@@ -1,6 +1,50 @@
 [mqtt]
-# {client_id} is the device's MQTT client ID (SystemState.mqtt_client_id), also
-# in the topics an app uses: never the app's own client ID.
+# The MQTT relay: any MQTT broker carries secure channel frames ([secure_channel])
+# between the app and the device, one frame per MQTT message. The broker is an
+# untrusted pipe: it only sees ciphertext. See docs/mqtt-relay.md.
+#
+# Placeholders: {device_key_id} is the device key ID and {client_key_id} the
+# client's key ID, both [secure_channel] key IDs (lowercase hex of the first
+# key_id_bytes bytes of the BLAKE2s-256 hash of the public key).
+#
+# Client -> device frames. Each client publishes to its own topic; the device
+# subscribes to device_topic_filter. The device answers on the client topic
+# named by the {client_key_id} a frame arrived on, and drops a handshake init
+# whose client key doesn't have that key ID.
+device_topic_template = "opencar/{device_key_id}/d/{client_key_id}"
+device_topic_filter = "opencar/{device_key_id}/d/+"
+# Device -> client frames, one topic per client.
+client_topic_template = "opencar/{device_key_id}/c/{client_key_id}"
+# Reserved for the sealed retained state (a later phase).
+state_topic_template = "opencar/{device_key_id}/state"
+# QoS of every frame on the device and client topics. Never retained.
+qos = 1
+retain = false
+# MQTT client IDs. The device uses its key ID. The app uses its client key ID,
+# a dash and app_client_id_random_bytes random bytes in lowercase hex, new for
+# each connection, so two instances of the app don't take over each other's
+# broker session.
+device_client_id_template = "{device_key_id}"
+app_client_id_template = "{client_key_id}-{random}"
+app_client_id_random_bytes = 4
+# While the app is in the foreground it sends a heartbeat (AppToDevice.heartbeat)
+# through its session this often. A session with an inbound frame within
+# activity_window_seconds is active: it gets each basic state update, at most
+# one per min_state_interval_ms. Otherwise it gets the newest one every
+# idle_state_interval_seconds.
+heartbeat_seconds = 15
+activity_window_seconds = 35
+min_state_interval_ms = 1000
+idle_state_interval_seconds = 30
+# The device sends each session a system state at least this often (ms), even
+# when nothing changed. Longer than on the LAN to save mobile data.
+system_state_repeat_ms = 30000
+# The app treats its session as lost when it has received no frame for this
+# long (ms, three system state repeats) and handshakes again.
+receive_timeout_ms = 90000
+# Deprecated: the plaintext topics, before the relay. {client_id} was the
+# device's MQTT client ID (SystemState.mqtt_client_id). Not used any more: the
+# device accepts nothing but secure channel frames from MQTT.
 command_topic_template = "opencar/{client_id}/cmd"
 data_topic_template = "opencar/{client_id}/data"
 
