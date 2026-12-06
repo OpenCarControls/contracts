@@ -136,6 +136,7 @@ def main() -> None:
         "device_ephemeral_private": DEVICE_EPHEMERAL.hex(),
         "client_static_private": CLIENT_STATIC.hex(),
         "client_static_public": client_public.hex(),
+        "client_key_id": key_id(client_public),
         "client_ephemeral_private": CLIENT_EPHEMERAL.hex(),
         "prologue": pro.hex(),
         "session_id": SESSION_ID.hex(),

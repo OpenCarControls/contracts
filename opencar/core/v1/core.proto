@@ -14,7 +14,8 @@ message AppToDevice {
   uint32 platform_id = 2;
 
   // Stable BLE-device identifier for controller arbitration and lifecycle
-  // operations. Required for BLE commands; ignored for MQTT.
+  // operations. Required for BLE commands. Through the secure channel the
+  // device replaces it with the authenticated client's ID.
   bytes source_device_id = 6;
 
   // The AppToDevice payload, mostly a type of command.
@@ -30,9 +31,10 @@ message AppToDevice {
     // can only be sent from BLE.
     bytes advanced_command_bytes = 5;
 
-    // A heartbeat with no payload. Sent periodically over MQTT to signal that
-    // a client is active, allowing the vehicle to throttle state updates when
-    // no clients are connected.
+    // A heartbeat with no payload. Sent periodically through a secure channel
+    // session on the MQTT relay while the app is in the foreground, so the
+    // device sends that session state at the full rate ([mqtt]
+    // heartbeat_seconds in transport.toml); it throttles idle sessions.
     bool heartbeat = 7;
   }
 }
@@ -74,8 +76,9 @@ message DeviceToApp {
 // This holds the state update data of the device, containing both the system
 // state and the vehicle specific state.
 message StateUpdate {
-  // System state, only transmitted over BLE, except the command availability,
-  // which MQTT clients get too (see SystemState.command_availability).
+  // System state, only transmitted over BLE, except the command availability
+  // and the LAN address, which secure channel clients get too (see
+  // SystemState).
   SystemState system_state = 1;
 
   // Vehicle specific state.

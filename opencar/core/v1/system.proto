@@ -22,10 +22,10 @@ message SystemState {
   optional CanAccessState can_access = 5;
 
   // Which of the vehicle's commands the device accepts right now. Sent over BLE
-  // and over MQTT (MQTT clients only get the basic commands). Sent whenever it
-  // changes, repeated while unchanged, and when the app subscribes. The app
-  // must only trust one received on the current connection: never a cached or
-  // older one.
+  // and through the secure channel (which only gets the basic commands). Sent
+  // whenever it changes, repeated while unchanged, and when the app
+  // subscribes or a session starts. The app must only trust one received on
+  // the current connection: never a cached or older one.
   optional CommandAvailability command_availability = 6;
 
   // How far the device trusts the connected phone, and its validation session.
@@ -34,10 +34,11 @@ message SystemState {
   // the app subscribes.
   optional PhoneAccessState phone_access = 7;
 
-  // The device's MQTT client ID: the {client_id} of the topic templates in
-  // transport.toml, so the topics this device's MQTT clients must use. BLE only.
-  // Sent with can_access. Unset when the device has no MQTT.
-  optional string mqtt_client_id = 8;
+  // Deprecated: the device's MQTT client ID, which named the plaintext MQTT
+  // topics. The MQTT relay names a device by its device key ID
+  // (DeviceIdentity.key_id) instead (docs/mqtt-relay.md), and the device no
+  // longer sends this.
+  optional string mqtt_client_id = 8 [deprecated = true];
 
   // The health of each CAN bus the device listens on, by bus id (the 0-based
   // index of the bus in the device's hardware config). BLE only. Sent in a
@@ -306,7 +307,7 @@ message CommandAvailability {
   map<uint32, CommandAvailabilityState> basic = 1;
 
   // Availability of the advanced commands by field number. BLE only: never
-  // sent over MQTT.
+  // sent through the secure channel (LAN, MQTT relay).
   map<uint32, CommandAvailabilityState> advanced = 2;
 }
 
