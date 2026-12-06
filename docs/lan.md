@@ -10,16 +10,19 @@ LAN direct lets the app talk to the device on the local network (home WiFi) with
 - The app gives up on a TCP connection after 3000 ms (`connect_timeout_ms`) and tries the next address.
 - A session belongs to the connection it was made on (see "Sessions" in [secure-channel.md](secure-channel.md)): closing the connection ends it.
 - The app sends a keepalive (an empty transport frame) when it has sent nothing on its session for 60 s (`keepalive_seconds`), well within the session's idle timeout.
+- The device sends each session a system state at least every 5000 ms (`system_state_repeat_ms`), even when nothing changed. The app treats a connection that has received no frame for 15000 ms (`receive_timeout_ms`, three repeats) as dropped: it closes it and looks for the device again. A device that restarted, or left the network, is noticed within that time instead of at the next keepalive.
 
 ## What travels over the LAN
 
-- **State:** the full state, like BLE. When a session starts, the device sends what it sends a BLE client that subscribes, then the same updates as BLE.
-- **Commands:** a validated phone may send basic and advanced vehicle commands, with the same checks as over BLE. System commands stay BLE-only and are dropped (see "Identity and authorization" in [secure-channel.md](secure-channel.md)).
+The LAN is the **remote tier**, like MQTT and the relay: being on the same network as the car is no proof of being at the car, so only Bluetooth gets the proximity (advanced) tier.
+
+- **State:** the basic state only (no `advanced_state_bytes`), not throttled: when a session starts the device sends the system state and the latest basic state, then each basic state update as it comes.
+- **Commands:** a validated phone may send basic vehicle commands, with the same checks as over BLE. Advanced vehicle commands are refused (`COMMAND_STATUS_CODE_REJECTED_UNAVAILABLE`, and reported unavailable in the session's command availability), and system commands stay BLE-only and are dropped (see "Identity and authorization" in [secure-channel.md](secure-channel.md)).
 - **`SystemState.lan_address`:** the device's `ip:port`, sent over BLE and through the secure channel (on every transport) when the app subscribes or a session starts, and whenever it changes. The app saves it per vehicle as the last known address.
 
 ## Discovery
 
-The app needs the device's address. It tries these in order (`discovery_order`) and stops at the first address where the secure channel handshake with the paired vehicle's pinned device key succeeds:
+The app needs the device's address. When the user entered one for the vehicle (for a network where discovery is blocked), the app connects to that address only: no discovery, and no fallback to the others, so a wrong address stays wrong rather than being hidden. Otherwise it tries these in order (`discovery_order`) and stops at the first address where the secure channel handshake with the paired vehicle's pinned device key succeeds:
 
 1. **mDNS** (DNS-SD), for 3000 ms (`[lan.mdns] browse_timeout_ms`).
 2. **UDP probe**, for networks that filter multicast.

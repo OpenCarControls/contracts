@@ -69,9 +69,9 @@ The device keeps its sessions in RAM only, keyed by the session ID and the trans
 ## Identity and authorization
 
 - After the handshake, the device maps the client's static key to its registry entry. It stamps that client's ID (for a phone, its `ble:` device ID) as `source_device_id` on every `AppToDevice` the session carries, ignoring what the client put there. De-duplication of commands by source and `message_id` therefore works across transports: a command resent over BLE after the channel (or the other way round) is still caught.
-- Permissions follow the authenticated client, not the transport. A phone's commands get the same checks as over BLE: validated for the identified car, the CAN read-write policy, the dev lock. A validated phone may send basic and advanced vehicle commands through the channel. A phone that lost its validation keeps its key but its vehicle commands are refused with `COMMAND_STATUS_CODE_REJECTED_NOT_VALIDATED`, as over BLE.
+- Permissions follow the authenticated client, not the transport. A phone's commands get the same checks as over BLE: validated for the identified car, the CAN read-write policy, the dev lock. Through the channel a validated phone may send **basic** vehicle commands only: every transport that carries the channel (the LAN, the relay) is the remote tier, because reaching the device over a network is no proof of being at the car. Advanced vehicle commands need Bluetooth, like system commands, and through the channel they are refused with `COMMAND_STATUS_CODE_REJECTED_UNAVAILABLE` and reported unavailable in the session's command availability. A phone that lost its validation keeps its key but its vehicle commands are refused with `COMMAND_STATUS_CODE_REJECTED_NOT_VALIDATED`, as over BLE.
 - **System commands stay BLE-only** (pairing, bonds, the approval, the dev lock, validation, restart, key enrollment): they need physical presence. Through the channel they are dropped.
-- What state a session receives depends on the transport: the LAN gets the full state like BLE, the relay the basic, throttled state.
+- A session receives the basic state only (no `advanced_state_bytes`), like MQTT. The LAN sends it as it changes; the relay throttles it.
 
 ## Test vectors
 

@@ -22,8 +22,15 @@ connect_timeout_ms = 3000
 # The app sends an empty transport frame (a keepalive) when it has sent nothing
 # on its session for this long, so the session doesn't idle out.
 keepalive_seconds = 60
+# The device sends each session a system state at least this often (ms), even
+# when nothing changed.
+system_state_repeat_ms = 5000
+# The app treats a connection that has received no frame for this long (ms) as
+# dropped, closes it and looks for the device again: three system state repeats.
+receive_timeout_ms = 15000
 # The order the app tries to find the device. It stops at the first address
-# where the handshake with the pinned device key succeeds.
+# where the handshake with the pinned device key succeeds. An address the user
+# entered replaces the whole list: the app tries it alone.
 discovery_order = ["mdns", "udp_probe", "last_known_address"]
 
 [lan.mdns]
