@@ -63,6 +63,13 @@ message SystemState {
   // finding the device: the handshake against the pinned device key is what
   // authenticates it.
   optional string lan_address = 11;
+
+  // The device's MQTT relay broker: its settings (without the password or the
+  // private key) and whether the device reaches it (docs/mqtt-relay.md, "Broker
+  // settings"). BLE only. Sent with can_access when the app subscribes, and in
+  // a state update of its own whenever it changes. Unset on a firmware without
+  // the MQTT relay.
+  optional MqttBrokerState mqtt_broker = 12;
 }
 
 // This contains a single system command.
@@ -119,6 +126,20 @@ message SystemCommand {
     // Enrolls a client's public key for the secure channel. BLE only, from a
     // validated phone. Answered with SystemCommandResult.device_identity.
     EnrollClientKeyCommand enroll_client_key = 14;
+
+    // Sets the MQTT relay's broker: its address, login and how to trust its
+    // certificate. BLE only, from a validated phone. A refusal is answered with
+    // SystemCommandResult.mqtt_broker_refusal.
+    SetMqttBrokerCommand set_mqtt_broker = 15;
+
+    // Removes the broker settings set over BLE. BLE only, from a validated
+    // phone.
+    ClearMqttBrokerCommand clear_mqtt_broker = 16;
+
+    // Sets or removes the device's client certificate for the broker (mTLS).
+    // BLE only, from a validated phone. A refusal is answered with
+    // SystemCommandResult.mqtt_broker_refusal.
+    SetMqttClientCertificateCommand set_mqtt_client_certificate = 17;
   }
 }
 
@@ -547,6 +568,10 @@ message SystemCommandResult {
     // for the secure channel. Lets the app enroll without waiting for a
     // SystemState.
     DeviceIdentity device_identity = 5;
+
+    // For SetMqttBrokerCommand and SetMqttClientCertificateCommand, when the
+    // device refused them (with COMMAND_STATUS_CODE_FAILED): why.
+    MqttBrokerRefusal mqtt_broker_refusal = 6;
   }
 }
 
@@ -653,4 +678,208 @@ message EnrollClientKeyCommand {
   // Shown in the phone list (PairedPhone.remote_key_label), e.g. the phone's
   // model. UTF-8, at most secure_channel.max_client_label_bytes bytes.
   string label = 3;
+}
+
+// Sets the broker of the MQTT relay (docs/mqtt-relay.md, "Broker settings"),
+// replacing any set before. The device stores it in flash, uses it instead of
+// the broker compiled into the firmware, and reconnects to it at once, without
+// trying it first: the app follows MqttBrokerState.connection to see whether it
+// works. A client certificate set with SetMqttClientCertificateCommand is kept.
+//
+// BLE only: never accepted through the secure channel (LAN, relay), since it
+// carries the broker's password and decides who the device trusts. From a phone
+// validated for the identified car (otherwise
+// COMMAND_STATUS_CODE_REJECTED_NOT_VALIDATED). Anything invalid is refused with
+// COMMAND_STATUS_CODE_FAILED and SystemCommandResult.mqtt_broker_refusal, and
+// the stored settings stay as they were. The size limits are in transport.toml,
+// [mqtt.broker_settings].
+message SetMqttBrokerCommand {
+  // The broker's address: "mqtts://host[:port]" (TLS, port 8883 by default) or
+  // "mqtt://host[:port]" (TCP, port 1883 by default). The host is a DNS name
+  // or an IPv4 address. Nothing after the port.
+  string url = 1;
+
+  // The username, empty for none.
+  string username = 2;
+
+  // The password. Unset keeps the stored one (the app can't read it back); set
+  // and empty means none. Never reported back, never logged.
+  optional string password = 3;
+
+  // How the device trusts the broker's certificate. Required with mqtts://,
+  // refused with mqtt://.
+  MqttBrokerTrust trust = 4;
+}
+
+// How the device checks the broker's TLS certificate. Every mode checks it:
+// there is no mode without verification. The device has no clock it can trust,
+// so it doesn't check the certificates' dates.
+message MqttBrokerTrust {
+  // The trust mode.
+  oneof mode {
+    // The broker's certificate chains to one of the public roots the firmware
+    // ships with, and names the host of the URL.
+    MqttPublicRoots public_roots = 1;
+
+    // The broker's certificate chains to this CA certificate (DER), and names
+    // the host of the URL. For a private CA, or a public root the firmware
+    // doesn't ship with.
+    bytes ca_certificate_der = 2;
+
+    // The SHA-256 of the broker certificate's public key (its DER
+    // SubjectPublicKeyInfo), 32 bytes. For a self-signed certificate the user
+    // accepted in the app. Neither the chain nor the name is checked: the key
+    // is. A renewed certificate with the same key still works.
+    bytes pinned_public_key_sha256 = 3;
+  }
+}
+
+// The public roots the firmware ships with (docs/mqtt-relay.md, "Public
+// roots"). No fields for now.
+message MqttPublicRoots {}
+
+// Removes the broker settings set over BLE, and the client certificate. The
+// device goes back to the broker compiled into the firmware, if any, or stops
+// using the relay.
+message ClearMqttBrokerCommand {}
+
+// Sets the device's client certificate and key for the broker (mTLS), on top of
+// the settings of SetMqttBrokerCommand. An advanced option: most brokers only
+// need a username and password. Refused while no broker is set over BLE or the
+// broker's URL is mqtt://. With both fields empty, it removes the client
+// certificate. The key is never reported back or logged.
+message SetMqttClientCertificateCommand {
+  // The device's certificate (DER), as the broker's CA issued it.
+  bytes certificate_der = 1;
+
+  // Its private key (DER, PKCS#8 or SEC1 for EC, PKCS#8 or PKCS#1 for RSA),
+  // unencrypted. It must match the certificate.
+  bytes private_key_der = 2;
+}
+
+// Why the device refused broker settings.
+enum MqttBrokerRefusalReason {
+  // Unknown (a newer firmware). The app shows a generic failure.
+  MQTT_BROKER_REFUSAL_REASON_UNSPECIFIED = 0;
+  // The URL isn't mqtt:// or mqtts:// with a host and an optional port, or a
+  // field is longer than its limit.
+  MQTT_BROKER_REFUSAL_REASON_INVALID_URL = 1;
+  // The device has LTE, so it needs a mqtts:// broker (MqttBrokerState.tls_required).
+  MQTT_BROKER_REFUSAL_REASON_TLS_REQUIRED = 2;
+  // This firmware was built without TLS (MqttBrokerState.tls_supported).
+  MQTT_BROKER_REFUSAL_REASON_TLS_NOT_SUPPORTED = 3;
+  // A mqtts:// URL without a trust mode, or a mqtt:// URL with one.
+  MQTT_BROKER_REFUSAL_REASON_INVALID_TRUST = 4;
+  // The CA certificate or the client certificate doesn't parse, or is too long.
+  MQTT_BROKER_REFUSAL_REASON_INVALID_CERTIFICATE = 5;
+  // The pinned key hash isn't 32 bytes.
+  MQTT_BROKER_REFUSAL_REASON_INVALID_PINNED_KEY = 6;
+  // The client private key doesn't parse, is too long or doesn't match the
+  // certificate.
+  MQTT_BROKER_REFUSAL_REASON_INVALID_PRIVATE_KEY = 7;
+  // A client certificate with no broker set over BLE, or with a mqtt:// one.
+  MQTT_BROKER_REFUSAL_REASON_NO_TLS_BROKER = 8;
+  // The username or the password is longer than its limit.
+  MQTT_BROKER_REFUSAL_REASON_INVALID_LOGIN = 9;
+  // The device couldn't store the settings. The old ones stay.
+  MQTT_BROKER_REFUSAL_REASON_STORAGE_FAILED = 10;
+}
+
+// Refused broker settings.
+message MqttBrokerRefusal {
+  // Why they were refused.
+  MqttBrokerRefusalReason reason = 1;
+}
+
+// Where the device's broker settings come from.
+enum MqttBrokerSource {
+  // Unknown (not reported).
+  MQTT_BROKER_SOURCE_UNSPECIFIED = 0;
+  // No broker: the relay is off.
+  MQTT_BROKER_SOURCE_NONE = 1;
+  // The broker compiled into the firmware (a development default).
+  MQTT_BROKER_SOURCE_BUILT_IN = 2;
+  // Set over BLE (SetMqttBrokerCommand).
+  MQTT_BROKER_SOURCE_SET_OVER_BLE = 3;
+}
+
+// The kind of trust in MqttBrokerTrust.
+enum MqttBrokerTrustKind {
+  // Unknown (not reported).
+  MQTT_BROKER_TRUST_KIND_UNSPECIFIED = 0;
+  // mqtt://: no TLS.
+  MQTT_BROKER_TRUST_KIND_NONE = 1;
+  // The public roots the firmware ships with.
+  MQTT_BROKER_TRUST_KIND_PUBLIC_ROOTS = 2;
+  // A CA certificate.
+  MQTT_BROKER_TRUST_KIND_CA_CERTIFICATE = 3;
+  // A pinned public key.
+  MQTT_BROKER_TRUST_KIND_PINNED_PUBLIC_KEY = 4;
+}
+
+// Whether the device reaches its broker, and why not.
+enum MqttBrokerConnection {
+  // Unknown (not reported).
+  MQTT_BROKER_CONNECTION_UNSPECIFIED = 0;
+  // No broker is set: the relay is off.
+  MQTT_BROKER_CONNECTION_NOT_CONFIGURED = 1;
+  // The device has no network to reach it (WiFi and LTE down).
+  MQTT_BROKER_CONNECTION_NO_NETWORK = 2;
+  // Connecting, or waiting to retry after a failure (the last failure stays
+  // reported until a connection works).
+  MQTT_BROKER_CONNECTION_CONNECTING = 3;
+  // Connected and subscribed: the relay works.
+  MQTT_BROKER_CONNECTION_CONNECTED = 4;
+  // The host doesn't resolve or doesn't accept the connection, or stopped
+  // answering.
+  MQTT_BROKER_CONNECTION_UNREACHABLE = 5;
+  // The broker's certificate isn't trusted: it doesn't chain to the trusted
+  // roots or CA, doesn't name the host, or its key isn't the pinned one.
+  MQTT_BROKER_CONNECTION_CERTIFICATE_NOT_TRUSTED = 6;
+  // The TLS handshake failed for another reason (no common cipher, the broker
+  // wants a client certificate, the device is short of memory).
+  MQTT_BROKER_CONNECTION_TLS_FAILED = 7;
+  // The broker refused the username and password, or the client certificate
+  // (CONNACK "bad user name or password" or "not authorized").
+  MQTT_BROKER_CONNECTION_LOGIN_REFUSED = 8;
+  // The broker refused the connection for another reason, or refused the
+  // device's subscription (its ACL).
+  MQTT_BROKER_CONNECTION_REFUSED = 9;
+}
+
+// The device's broker, as the app can read it back. The password and the
+// client private key are write-only: never here.
+message MqttBrokerState {
+  // Where the settings come from.
+  optional MqttBrokerSource source = 1;
+
+  // The broker's URL, as set. Unset with MQTT_BROKER_SOURCE_NONE.
+  optional string url = 2;
+
+  // The username, empty for none.
+  optional string username = 3;
+
+  // A password is set.
+  optional bool password_set = 4;
+
+  // How the broker's certificate is trusted.
+  optional MqttBrokerTrustKind trust_kind = 5;
+
+  // With MQTT_BROKER_TRUST_KIND_CA_CERTIFICATE, the SHA-256 of the CA
+  // certificate (DER); with MQTT_BROKER_TRUST_KIND_PINNED_PUBLIC_KEY, the
+  // pinned hash. Lets the app check that the device trusts what the phone
+  // does. Unset otherwise.
+  optional bytes trust_fingerprint = 6;
+
+  // A client certificate (mTLS) is set.
+  optional bool client_certificate_set = 7;
+
+  // Whether the device reaches the broker, and why not.
+  optional MqttBrokerConnection connection = 8;
+
+  // The firmware can connect with TLS (mqtts://).
+  optional bool tls_supported = 9;
+
+  // The device has LTE, so it only accepts a mqtts:// broker.
+  optional bool tls_required = 10;
 }
