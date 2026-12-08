@@ -23,7 +23,7 @@ This project uses an **Envelope Pattern** to route messages.
 
 5. **[`docs/lan.md`](docs/lan.md) (LAN Direct):** How the app reaches the device on the local network with no server: the TCP connection that carries the secure channel, and discovery by mDNS and a UDP probe (`[lan]` in `transport.toml`).
 
-6. **[`docs/mqtt-relay.md`](docs/mqtt-relay.md) (MQTT Relay):** How the app reaches the device from anywhere through any MQTT broker, used as an untrusted relay for the secure channel: the per-client topics, client IDs, what the relay carries and how often (`[mqtt]` in `transport.toml`), and optional broker hardening.
+6. **[`docs/mqtt-relay.md`](docs/mqtt-relay.md) (MQTT Relay):** How the app reaches the device from anywhere through any MQTT broker, used as an untrusted relay for the secure channel: the per-client topics, client IDs, what the relay carries and how often (`[mqtt]` in `transport.toml`), the broker settings the app sets over BLE and how the device trusts the broker's certificate (`[mqtt.broker_settings]`), and optional broker hardening.
 
 This allows the core firmware to route messages without needing to understand the contents of the payload, keeping the codebase modular. The `platform_id` allows the final destination (like the mobile app) to know which schema to use for decoding.
 
