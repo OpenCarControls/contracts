@@ -43,8 +43,8 @@ message AppToDevice {
 // both for broadcasting the vehicle state and sending response to command sent
 // from the app.
 message DeviceToApp {
-  // The timestamp when the message was created, as a Unix timestamp in
-  // milliseconds.
+  // When the message was created, in milliseconds since the device booted
+  // (its uptime). Not a wall-clock time: use wall_clock_ms for that.
   uint64 timestamp_ms = 1;
   // CRC32 hash of the vehicle platform name. This tells the code how to encode
   // and decode vehicle specific data.
@@ -71,14 +71,20 @@ message DeviceToApp {
     // Sent over BLE only, e.g. to signal an intentional disconnect.
     SystemEvent system_event = 6;
   }
+
+  // When the message was created, as a Unix time in milliseconds, from the
+  // device's wall clock (SNTP on WiFi, the cellular network on LTE). Unset
+  // while the device doesn't know the time. Always set in the sealed retained
+  // state, which the app orders by it (docs/sealed-state.md).
+  optional uint64 wall_clock_ms = 7;
 }
 
 // This holds the state update data of the device, containing both the system
 // state and the vehicle specific state.
 message StateUpdate {
-  // System state, only transmitted over BLE, except the command availability
-  // and the LAN address, which secure channel clients get too (see
-  // SystemState).
+  // System state, only transmitted over BLE, except the command availability,
+  // the LAN address and the state key epoch, which secure channel clients get
+  // too (see SystemState).
   SystemState system_state = 1;
 
   // Vehicle specific state.

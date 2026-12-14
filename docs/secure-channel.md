@@ -40,12 +40,14 @@ Every message is one frame, the same bytes on every transport:
 | 1–4 | Session ID |
 | 5… | Depends on the type |
 
+The sealed state frame (type `4`) has the state key's epoch in bytes 1–4 instead: it isn't part of a session ([sealed-state.md](sealed-state.md)).
+
 | Type | Name | Direction | Rest of the frame |
 | --- | --- | --- | --- |
 | `1` | Handshake init | client → device | Noise message 1 (96 bytes) |
 | `2` | Handshake response | device → client | Noise message 2 (48 bytes) |
 | `3` | Transport | both | 8-byte big-endian counter, then the ciphertext (plaintext + 16-byte tag) |
-| `4` | Reserved | | The sealed retained state (a later phase) |
+| `4` | Sealed state | device → any enrolled client | Not part of a session: the sealed retained state, see [sealed-state.md](sealed-state.md) |
 | `5` | Unknown session | device → client | Nothing |
 
 - **Session ID:** 4 random bytes the client picks for each handshake. The device echoes it in its response and uses it on every frame of the session. It only routes frames; it is not secret and not authenticated by itself.
@@ -71,7 +73,7 @@ The device keeps its sessions in RAM only, keyed by the session ID and the trans
 
 - After the handshake, the device maps the client's static key to its registry entry. It stamps that client's ID (for a phone, its `ble:` device ID) as `source_device_id` on every `AppToDevice` the session carries, ignoring what the client put there. De-duplication of commands by source and `message_id` therefore works across transports: a command resent over BLE after the channel (or the other way round) is still caught.
 - Permissions follow the authenticated client, not the transport. A phone's commands get the same checks as over BLE: validated for the identified car, the CAN read-write policy, the dev lock. Through the channel a validated phone may send **basic** vehicle commands only: every transport that carries the channel (the LAN, the relay) is the remote tier, because reaching the device over a network is no proof of being at the car. Advanced vehicle commands need Bluetooth, like system commands, and through the channel they are refused with `COMMAND_STATUS_CODE_REJECTED_UNAVAILABLE` and reported unavailable in the session's command availability. A phone that lost its validation keeps its key but its vehicle commands are refused with `COMMAND_STATUS_CODE_REJECTED_NOT_VALIDATED`, as over BLE.
-- **System commands stay BLE-only** (pairing, bonds, the approval, the dev lock, validation, restart, key enrollment): they need physical presence. Through the channel they are dropped.
+- **System commands stay BLE-only** (pairing, bonds, the approval, the dev lock, validation, restart, key enrollment): they need physical presence. Through the channel they are dropped, except `GetStateKeyCommand`, which only gives the client the key to the basic state it already receives ([sealed-state.md](sealed-state.md)).
 - A session receives the basic state only (no `advanced_state_bytes`). The LAN sends it as it changes; the relay throttles it ([mqtt-relay.md](mqtt-relay.md)).
 
 ## Test vectors

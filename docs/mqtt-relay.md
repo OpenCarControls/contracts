@@ -6,13 +6,13 @@ There is no plaintext path: the device accepts nothing from MQTT but secure chan
 
 ## Topics
 
-Each MQTT message carries exactly one frame, with no length prefix. Frames are published with QoS 1 (`qos`) and never retained (`retain`). QoS 1 can deliver a frame twice; the channel's replay window drops the copy.
+Each MQTT message carries exactly one frame, with no length prefix. Frames are published with QoS 1 (`qos`) and never retained (`retain`), except the sealed retained state on its own topic. QoS 1 can deliver a frame twice; the channel's replay window drops the copy.
 
 | Topic | Template | Publisher | Subscriber |
 | --- | --- | --- | --- |
 | Client → device | `opencar/{device_key_id}/d/{client_key_id}` | the client | the device, with `opencar/{device_key_id}/d/+` |
 | Device → client | `opencar/{device_key_id}/c/{client_key_id}` | the device | that client |
-| Retained state | `opencar/{device_key_id}/state` | reserved for the sealed retained state (a later phase) | |
+| Retained state | `opencar/{device_key_id}/state` | the device: the sealed retained state ([sealed-state.md](sealed-state.md)), retained | any enrolled client |
 
 - `{device_key_id}` is the device key ID ([secure-channel.md](secure-channel.md), "Keys and enrollment"). `{client_key_id}` is the client's key ID, derived from the client's static public key the same way: the lowercase hex of the first 10 bytes (`[secure_channel] key_id_bytes`) of its BLAKE2s-256 hash.
 - **One topic per client, in both directions.** The device answers on the client topic with the `{client_key_id}` the frame arrived on: the handshake response, transport frames, and the unknown session frame (which it could not route otherwise, since it doesn't know that session's client). Other clients' traffic stays off a phone's mobile data, and a broker ACL can keep each client to its own two topics.
@@ -31,7 +31,7 @@ The relay is the **remote tier**, like the LAN ([lan.md](lan.md), "What travels 
 
 - **Commands:** a validated phone may send basic vehicle commands, with the same checks as over BLE. Advanced vehicle commands are refused (`COMMAND_STATUS_CODE_REJECTED_UNAVAILABLE`, and reported unavailable in the session's command availability). System commands stay BLE-only and are dropped.
 - **State:** the basic state only, throttled for mobile data. While the app is in the foreground it sends a heartbeat (`AppToDevice.heartbeat`) through its session every 15 s (`heartbeat_seconds`). A session that had an inbound frame within 35 s (`activity_window_seconds`) is **active**: it gets each basic state update, at most one per 1000 ms (`min_state_interval_ms`, the newest one wins). Otherwise it is **idle** and gets the newest basic state every 30 s (`idle_state_interval_seconds`). When a session starts it gets the system state and the latest basic state at once.
-- **System state:** the session's command availability and the device's LAN address, when the session starts, whenever either changes, and at least every 30000 ms (`system_state_repeat_ms`) while unchanged. The app treats its session as lost when nothing arrived for 90000 ms (`receive_timeout_ms`, three repeats) and handshakes again.
+- **System state:** the session's command availability, the device's LAN address and the state key epoch ([sealed-state.md](sealed-state.md)), when the session starts, whenever one changes, and at least every 30000 ms (`system_state_repeat_ms`) while unchanged. The app treats its session as lost when nothing arrived for 90000 ms (`receive_timeout_ms`, three repeats) and handshakes again.
 - Nothing is sent to a client without a session: with no session open, the device publishes nothing on the relay.
 
 ## The broker
@@ -125,5 +125,5 @@ While the device retries after a failure it keeps reporting that failure, until 
 
 ## Limits
 
-- The device must be online to answer. A device that is off, asleep or out of coverage looks the same to the app: its handshake times out (`[secure_channel] handshake_timeout_ms`). A last-known state for that case is a later phase (`state_topic_template`).
+- The device must be online to answer. A device that is off, asleep or out of coverage looks the same to the app: its handshake times out (`[secure_channel] handshake_timeout_ms`). For that case the app shows the last-known state, which the device keeps on the broker ([sealed-state.md](sealed-state.md)).
 - Frames on the relay are at most a transport frame carrying `max_plaintext_bytes`, about 4 KB: within every broker's default message size limit.
