@@ -116,7 +116,7 @@ Every firmware with TLS ships with at least the roots in `[mqtt.broker_settings]
 | `CONNECTED` | connected and subscribed |
 | `UNREACHABLE` | the host doesn't resolve, doesn't accept the connection, or stopped answering |
 | `CERTIFICATE_NOT_TRUSTED` | the certificate doesn't chain to the trust, doesn't name the host, or has another key than the pinned one |
-| `TLS_FAILED` | the TLS handshake failed for another reason (no common cipher, a client certificate wanted) |
+| `TLS_FAILED` | the TLS handshake failed for another reason (no common cipher, a client certificate wanted; with TLS 1.3 a missing client certificate is rejected after the client's side of the handshake, so it shows as `UNREACHABLE`) |
 | `LOGIN_REFUSED` | the broker refused the username and password or the client certificate |
 | `REFUSED` | the broker refused the connection for another reason, or the subscription (its ACL) |
 | `OUT_OF_MEMORY` | the device didn't have the memory for the TLS handshake; it retries, and restarts when that keeps failing |

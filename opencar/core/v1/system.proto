@@ -837,7 +837,9 @@ enum MqttBrokerConnection {
   // roots or CA, doesn't name the host, or its key isn't the pinned one.
   MQTT_BROKER_CONNECTION_CERTIFICATE_NOT_TRUSTED = 6;
   // The TLS handshake failed for another reason (no common cipher, the broker
-  // wants a client certificate).
+  // wants a client certificate). With TLS 1.3 a broker rejects a missing client
+  // certificate only after the client's side of the handshake is done, so that
+  // case shows as UNREACHABLE.
   MQTT_BROKER_CONNECTION_TLS_FAILED = 7;
   // The broker refused the username and password, or the client certificate
   // (CONNACK "bad user name or password" or "not authorized").
