@@ -48,6 +48,33 @@ receive_timeout_ms = 90000
 command_topic_template = "opencar/{client_id}/cmd"
 data_topic_template = "opencar/{client_id}/data"
 
+[mqtt.broker_settings]
+# The broker settings the app sets over BLE (SetMqttBrokerCommand,
+# SetMqttClientCertificateCommand). See docs/mqtt-relay.md, "Broker settings".
+# Longest fields the device accepts, in bytes (UTF-8 for strings, DER for the
+# certificates and the key). Each command fits in ble.payload.max_message_bytes
+# with room to spare.
+max_url_bytes = 256
+max_username_bytes = 128
+max_password_bytes = 128
+max_ca_certificate_bytes = 2048
+max_client_certificate_bytes = 2048
+max_client_private_key_bytes = 1280
+# Length of MqttBrokerTrust.pinned_public_key_sha256.
+pinned_public_key_bytes = 32
+# The public roots every firmware with TLS ships with, by their usual names
+# (MqttPublicRoots). A firmware may ship more. See docs/mqtt-relay.md,
+# "Public roots".
+public_roots = [
+  "ISRG Root X1",
+  "ISRG Root X2",
+  "GTS Root R1",
+  "GTS Root R4",
+  "Amazon Root CA 1",
+  "DigiCert Global Root G2",
+  "USERTrust RSA Certification Authority",
+]
+
 [lan]
 # LAN direct: the app connects straight to the device on the local network
 # over TCP and talks to it through the secure channel ([secure_channel]), with
