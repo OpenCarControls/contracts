@@ -837,7 +837,7 @@ enum MqttBrokerConnection {
   // roots or CA, doesn't name the host, or its key isn't the pinned one.
   MQTT_BROKER_CONNECTION_CERTIFICATE_NOT_TRUSTED = 6;
   // The TLS handshake failed for another reason (no common cipher, the broker
-  // wants a client certificate, the device is short of memory).
+  // wants a client certificate).
   MQTT_BROKER_CONNECTION_TLS_FAILED = 7;
   // The broker refused the username and password, or the client certificate
   // (CONNACK "bad user name or password" or "not authorized").
@@ -845,6 +845,9 @@ enum MqttBrokerConnection {
   // The broker refused the connection for another reason, or refused the
   // device's subscription (its ACL).
   MQTT_BROKER_CONNECTION_REFUSED = 9;
+  // The device didn't have the memory for the TLS handshake. It retries, and
+  // restarts when that keeps failing.
+  MQTT_BROKER_CONNECTION_OUT_OF_MEMORY = 10;
 }
 
 // The device's broker, as the app can read it back. The password and the
