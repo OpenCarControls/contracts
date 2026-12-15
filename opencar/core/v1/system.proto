@@ -144,8 +144,8 @@ message SystemCommand {
     // phone.
     ClearMqttBrokerCommand clear_mqtt_broker = 16;
 
-    // Deprecated: mTLS was removed. Devices don't take a client certificate any
-    // more and new apps don't send this (see SetMqttClientCertificateCommand).
+    // Deprecated: mTLS was removed. Devices refuse a client certificate and
+    // apps don't send this (see SetMqttClientCertificateCommand).
     SetMqttClientCertificateCommand set_mqtt_client_certificate = 17 [deprecated = true];
 
     // Asks for the state key, which decrypts the sealed retained state
@@ -761,11 +761,8 @@ message ClearMqttBrokerCommand {}
 // logs in to the broker with a username and password, or with nothing.
 //
 // It used to set the device's client certificate and key for the broker, on top
-// of the settings of SetMqttBrokerCommand. New apps don't send it. A device
-// without mTLS answers one with both fields empty (what older apps sent when
-// there was no certificate) with COMMAND_STATUS_CODE_OK and changes nothing,
-// and refuses one with a certificate with COMMAND_STATUS_CODE_FAILED. It
-// forgets any client certificate it stored before.
+// of the settings of SetMqttBrokerCommand. Apps don't send it, and devices
+// refuse it with COMMAND_STATUS_CODE_FAILED.
 message SetMqttClientCertificateCommand {
   option deprecated = true;
 

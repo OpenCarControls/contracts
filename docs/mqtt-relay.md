@@ -80,7 +80,7 @@ The app sets the device's broker over BLE: it is the only way to give the device
 | `SetMqttBrokerCommand` | Sets the URL, the username, the password and how to trust the broker's certificate. Replaces what was set before. |
 | `ClearMqttBrokerCommand` | Removes them: the device turns the relay off. |
 
-`SetMqttClientCertificateCommand` (mTLS) and `MQTT_BROKER_SOURCE_BUILT_IN` (a broker compiled into the firmware) are deprecated. Devices ignore an empty `SetMqttClientCertificateCommand` (what older apps sent when there was no certificate), refuse one with a certificate, and forget any client certificate they stored before. New apps don't send it.
+`SetMqttClientCertificateCommand` (mTLS) and `MQTT_BROKER_SOURCE_BUILT_IN` (a broker compiled into the firmware) are deprecated. Apps don't send `SetMqttClientCertificateCommand`, and devices refuse it.
 
 - **BLE only, from a validated phone.** These are system commands, so the secure channel drops them (LAN, relay): they carry the broker's password and decide whom the device trusts. A phone that isn't validated for the identified car gets `COMMAND_STATUS_CODE_REJECTED_NOT_VALIDATED`.
 - **Checked, then applied at once.** The device checks what it can without the network (the URL, the sizes in `[mqtt.broker_settings]`, that the CA certificate parses, the LTE rule) and refuses anything wrong with `COMMAND_STATUS_CODE_FAILED` and a `MqttBrokerRefusal`, keeping the old settings. Otherwise it stores them and reconnects to the broker with them, without a reboot. It doesn't try them before replacing the old ones: the app follows `MqttBrokerState.connection` while it is still on Bluetooth, and the user fixes them there if they don't work.
