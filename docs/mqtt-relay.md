@@ -41,9 +41,9 @@ The broker is a relay, not the security model: the secure channel authenticates 
 | Connection | Authentication |
 | --- | --- |
 | `mqtt://` (TCP, port 1883) | none, or username and password |
-| `mqtts://` (TLS, port 8883) | none, username and password, or a client certificate (mTLS) |
+| `mqtts://` (TLS, port 8883) | none, or username and password |
 
-`mqtts://` works like HTTPS: only the broker needs a certificate, and nobody has to make one for the device or the phones (see "Broker settings" below). A client certificate (mTLS) is an advanced option.
+`mqtts://` works like HTTPS: only the broker needs a certificate, and nobody has to make one for the device or the phones (see "Broker settings" below). Client certificates (mTLS) are not supported: the device and the app don't present one, so a broker that requires them refuses both. The secure channel already authenticates the phone and the device to each other, and a login keeps strangers off the broker.
 
 A device with LTE only accepts a `mqtts://` broker: over the internet, plain MQTT shows the broker's password and who talks to the device. A device with WiFi and LTE uses one broker address for both, so the rule applies to it too.
 
@@ -73,17 +73,18 @@ Without an ACL, another user of the broker can't read or forge anything either, 
 
 ## Broker settings
 
-The app sets the device's broker over BLE, so nothing about the broker has to be compiled into the firmware. A broker compiled in (`MQTT_BROKER_SOURCE_BUILT_IN`) is only a development default, used while none is set over BLE.
+The app sets the device's broker over BLE: it is the only way to give the device one, since nothing about the broker is compiled into the firmware. Until a phone sets one, the relay is off.
 
 | Command | What it does |
 | --- | --- |
-| `SetMqttBrokerCommand` | Sets the URL, the username, the password and how to trust the broker's certificate. Replaces what was set before, and keeps the client certificate. |
-| `SetMqttClientCertificateCommand` | Sets or removes the device's client certificate and key (mTLS). |
-| `ClearMqttBrokerCommand` | Removes both: the device goes back to the built-in broker, if any, or turns the relay off. |
+| `SetMqttBrokerCommand` | Sets the URL, the username, the password and how to trust the broker's certificate. Replaces what was set before. |
+| `ClearMqttBrokerCommand` | Removes them: the device turns the relay off. |
+
+`SetMqttClientCertificateCommand` (mTLS) and `MQTT_BROKER_SOURCE_BUILT_IN` (a broker compiled into the firmware) are deprecated. Devices ignore an empty `SetMqttClientCertificateCommand` (what older apps sent when there was no certificate), refuse one with a certificate, and forget any client certificate they stored before. New apps don't send it.
 
 - **BLE only, from a validated phone.** These are system commands, so the secure channel drops them (LAN, relay): they carry the broker's password and decide whom the device trusts. A phone that isn't validated for the identified car gets `COMMAND_STATUS_CODE_REJECTED_NOT_VALIDATED`.
-- **Checked, then applied at once.** The device checks what it can without the network (the URL, the sizes in `[mqtt.broker_settings]`, that the certificates and the key parse and match, the LTE rule) and refuses anything wrong with `COMMAND_STATUS_CODE_FAILED` and a `MqttBrokerRefusal`, keeping the old settings. Otherwise it stores them and reconnects to the broker with them, without a reboot. It doesn't try them before replacing the old ones: the app follows `MqttBrokerState.connection` while it is still on Bluetooth, and the user fixes them there if they don't work.
-- **Write-only secrets.** The password and the private key are never reported back or logged. `SetMqttBrokerCommand` without a `password` keeps the stored one, so the app can change the rest without asking for it again.
+- **Checked, then applied at once.** The device checks what it can without the network (the URL, the sizes in `[mqtt.broker_settings]`, that the CA certificate parses, the LTE rule) and refuses anything wrong with `COMMAND_STATUS_CODE_FAILED` and a `MqttBrokerRefusal`, keeping the old settings. Otherwise it stores them and reconnects to the broker with them, without a reboot. It doesn't try them before replacing the old ones: the app follows `MqttBrokerState.connection` while it is still on Bluetooth, and the user fixes them there if they don't work.
+- **Write-only secrets.** The password is never reported back or logged. `SetMqttBrokerCommand` without a `password` keeps the stored one, so the app can change the rest without asking for it again.
 - **Cleared** by `ClearMqttBrokerCommand`, by the bond reset (power-cycling, see the firmware's `docs/ble.md`) and by erasing the flash.
 
 ### Trusting the broker
@@ -106,7 +107,7 @@ Every firmware with TLS ships with at least the roots in `[mqtt.broker_settings]
 
 ### Reading the settings back
 
-`SystemState.mqtt_broker` (`MqttBrokerState`, BLE only) carries where the settings come from, the URL, the username, whether a password and a client certificate are set, the trust mode and its fingerprint, whether the firmware supports TLS and requires it (LTE), and whether the device reaches the broker:
+`SystemState.mqtt_broker` (`MqttBrokerState`, BLE only) carries where the settings come from, the URL, the username, whether a password is set, the trust mode and its fingerprint, whether the firmware supports TLS and requires it (LTE), and whether the device reaches the broker:
 
 | `MqttBrokerConnection` | Meaning |
 | --- | --- |
@@ -116,8 +117,8 @@ Every firmware with TLS ships with at least the roots in `[mqtt.broker_settings]
 | `CONNECTED` | connected and subscribed |
 | `UNREACHABLE` | the host doesn't resolve, doesn't accept the connection, or stopped answering |
 | `CERTIFICATE_NOT_TRUSTED` | the certificate doesn't chain to the trust, doesn't name the host, or has another key than the pinned one |
-| `TLS_FAILED` | the TLS handshake failed for another reason (no common cipher, a client certificate wanted; with TLS 1.3 a missing client certificate is rejected after the client's side of the handshake, so it shows as `UNREACHABLE`) |
-| `LOGIN_REFUSED` | the broker refused the username and password or the client certificate |
+| `TLS_FAILED` | the TLS handshake failed for another reason (no common cipher, a client certificate wanted, which the device doesn't have; with TLS 1.3 a missing client certificate is rejected after the client's side of the handshake, so it shows as `UNREACHABLE`) |
+| `LOGIN_REFUSED` | the broker refused the username and password, or wants them |
 | `REFUSED` | the broker refused the connection for another reason, or the subscription (its ACL) |
 | `OUT_OF_MEMORY` | the device didn't have the memory for the TLS handshake; it retries, and restarts when that keeps failing |
 
