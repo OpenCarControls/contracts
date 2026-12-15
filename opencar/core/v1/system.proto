@@ -146,9 +146,7 @@ message SystemCommand {
 
     // Deprecated: mTLS was removed. Devices don't take a client certificate any
     // more and new apps don't send this (see SetMqttClientCertificateCommand).
-    SetMqttClientCertificateCommand set_mqtt_client_certificate = 17 [
-      deprecated = true
-    ];
+    SetMqttClientCertificateCommand set_mqtt_client_certificate = 17 [deprecated = true];
 
     // Asks for the state key, which decrypts the sealed retained state
     // (docs/sealed-state.md). From an enrolled client, over BLE or through the
