@@ -64,9 +64,9 @@ message SystemState {
   // authenticates it.
   optional string lan_address = 11;
 
-  // The device's MQTT relay broker: its settings (without the password or the
-  // private key) and whether the device reaches it (docs/mqtt-relay.md, "Broker
-  // settings"). BLE only. Sent with can_access when the app subscribes, and in
+  // The device's MQTT relay broker: its settings (without the password) and
+  // whether the device reaches it (docs/mqtt-relay.md, "Broker settings").
+  // BLE only. Sent with can_access when the app subscribes, and in
   // a state update of its own whenever it changes. Unset on a firmware without
   // the MQTT relay.
   optional MqttBrokerState mqtt_broker = 12;
@@ -144,10 +144,9 @@ message SystemCommand {
     // phone.
     ClearMqttBrokerCommand clear_mqtt_broker = 16;
 
-    // Sets or removes the device's client certificate for the broker (mTLS).
-    // BLE only, from a validated phone. A refusal is answered with
-    // SystemCommandResult.mqtt_broker_refusal.
-    SetMqttClientCertificateCommand set_mqtt_client_certificate = 17;
+    // Deprecated: mTLS was removed. Devices refuse a client certificate and
+    // apps don't send this (see SetMqttClientCertificateCommand).
+    SetMqttClientCertificateCommand set_mqtt_client_certificate = 17 [deprecated = true];
 
     // Asks for the state key, which decrypts the sealed retained state
     // (docs/sealed-state.md). From an enrolled client, over BLE or through the
@@ -583,8 +582,8 @@ message SystemCommandResult {
     // SystemState.
     DeviceIdentity device_identity = 5;
 
-    // For SetMqttBrokerCommand and SetMqttClientCertificateCommand, when the
-    // device refused them (with COMMAND_STATUS_CODE_FAILED): why.
+    // For SetMqttBrokerCommand, when the device refused it (with
+    // COMMAND_STATUS_CODE_FAILED): why.
     MqttBrokerRefusal mqtt_broker_refusal = 6;
 
     // For GetStateKeyCommand: the current state key and its epoch.
@@ -698,10 +697,10 @@ message EnrollClientKeyCommand {
 }
 
 // Sets the broker of the MQTT relay (docs/mqtt-relay.md, "Broker settings"),
-// replacing any set before. The device stores it in flash, uses it instead of
-// the broker compiled into the firmware, and reconnects to it at once, without
-// trying it first: the app follows MqttBrokerState.connection to see whether it
-// works. A client certificate set with SetMqttClientCertificateCommand is kept.
+// replacing any set before. The device stores it in flash and reconnects to it
+// at once, without trying it first: the app follows MqttBrokerState.connection
+// to see whether it works. It is the only way to give the device a broker: none
+// is compiled into the firmware.
 //
 // BLE only: never accepted through the secure channel (LAN, relay), since it
 // carries the broker's password and decides who the device trusts. From a phone
@@ -755,17 +754,18 @@ message MqttBrokerTrust {
 // roots"). No fields for now.
 message MqttPublicRoots {}
 
-// Removes the broker settings set over BLE, and the client certificate. The
-// device goes back to the broker compiled into the firmware, if any, or stops
-// using the relay.
+// Removes the broker settings set over BLE: the device stops using the relay.
 message ClearMqttBrokerCommand {}
 
-// Sets the device's client certificate and key for the broker (mTLS), on top of
-// the settings of SetMqttBrokerCommand. An advanced option: most brokers only
-// need a username and password. Refused while no broker is set over BLE or the
-// broker's URL is mqtt://. With both fields empty, it removes the client
-// certificate. The key is never reported back or logged.
+// Deprecated: mTLS was removed (docs/mqtt-relay.md, "The broker"). The device
+// logs in to the broker with a username and password, or with nothing.
+//
+// It used to set the device's client certificate and key for the broker, on top
+// of the settings of SetMqttBrokerCommand. Apps don't send it, and devices
+// refuse it with COMMAND_STATUS_CODE_FAILED.
 message SetMqttClientCertificateCommand {
+  option deprecated = true;
+
   // The device's certificate (DER), as the broker's CA issued it.
   bytes certificate_der = 1;
 
@@ -787,15 +787,17 @@ enum MqttBrokerRefusalReason {
   MQTT_BROKER_REFUSAL_REASON_TLS_NOT_SUPPORTED = 3;
   // A mqtts:// URL without a trust mode, or a mqtt:// URL with one.
   MQTT_BROKER_REFUSAL_REASON_INVALID_TRUST = 4;
-  // The CA certificate or the client certificate doesn't parse, or is too long.
+  // The CA certificate doesn't parse, or is too long. (Also, before mTLS was
+  // removed, the client certificate.)
   MQTT_BROKER_REFUSAL_REASON_INVALID_CERTIFICATE = 5;
   // The pinned key hash isn't 32 bytes.
   MQTT_BROKER_REFUSAL_REASON_INVALID_PINNED_KEY = 6;
-  // The client private key doesn't parse, is too long or doesn't match the
-  // certificate.
-  MQTT_BROKER_REFUSAL_REASON_INVALID_PRIVATE_KEY = 7;
-  // A client certificate with no broker set over BLE, or with a mqtt:// one.
-  MQTT_BROKER_REFUSAL_REASON_NO_TLS_BROKER = 8;
+  // Deprecated with SetMqttClientCertificateCommand: the client private key
+  // didn't parse, was too long or didn't match the certificate.
+  MQTT_BROKER_REFUSAL_REASON_INVALID_PRIVATE_KEY = 7 [deprecated = true];
+  // Deprecated with SetMqttClientCertificateCommand: a client certificate with
+  // no broker set over BLE, or with a mqtt:// one.
+  MQTT_BROKER_REFUSAL_REASON_NO_TLS_BROKER = 8 [deprecated = true];
   // The username or the password is longer than its limit.
   MQTT_BROKER_REFUSAL_REASON_INVALID_LOGIN = 9;
   // The device couldn't store the settings. The old ones stay.
@@ -814,8 +816,9 @@ enum MqttBrokerSource {
   MQTT_BROKER_SOURCE_UNSPECIFIED = 0;
   // No broker: the relay is off.
   MQTT_BROKER_SOURCE_NONE = 1;
-  // The broker compiled into the firmware (a development default).
-  MQTT_BROKER_SOURCE_BUILT_IN = 2;
+  // Deprecated: a broker compiled into the firmware, once a development
+  // default. Firmware no longer has one, so it doesn't report this.
+  MQTT_BROKER_SOURCE_BUILT_IN = 2 [deprecated = true];
   // Set over BLE (SetMqttBrokerCommand).
   MQTT_BROKER_SOURCE_SET_OVER_BLE = 3;
 }
@@ -854,12 +857,12 @@ enum MqttBrokerConnection {
   // roots or CA, doesn't name the host, or its key isn't the pinned one.
   MQTT_BROKER_CONNECTION_CERTIFICATE_NOT_TRUSTED = 6;
   // The TLS handshake failed for another reason (no common cipher, the broker
-  // wants a client certificate). With TLS 1.3 a broker rejects a missing client
-  // certificate only after the client's side of the handshake is done, so that
-  // case shows as UNREACHABLE.
+  // wants a client certificate, which the device doesn't have). With TLS 1.3 a
+  // broker rejects a missing client certificate only after the client's side
+  // of the handshake is done, so that case shows as UNREACHABLE.
   MQTT_BROKER_CONNECTION_TLS_FAILED = 7;
-  // The broker refused the username and password, or the client certificate
-  // (CONNACK "bad user name or password" or "not authorized").
+  // The broker refused the username and password, or wants them (CONNACK
+  // "bad user name or password" or "not authorized").
   MQTT_BROKER_CONNECTION_LOGIN_REFUSED = 8;
   // The broker refused the connection for another reason, or refused the
   // device's subscription (its ACL).
@@ -869,8 +872,8 @@ enum MqttBrokerConnection {
   MQTT_BROKER_CONNECTION_OUT_OF_MEMORY = 10;
 }
 
-// The device's broker, as the app can read it back. The password and the
-// client private key are write-only: never here.
+// The device's broker, as the app can read it back. The password is
+// write-only: never here.
 message MqttBrokerState {
   // Where the settings come from.
   optional MqttBrokerSource source = 1;
@@ -893,8 +896,8 @@ message MqttBrokerState {
   // does. Unset otherwise.
   optional bytes trust_fingerprint = 6;
 
-  // A client certificate (mTLS) is set.
-  optional bool client_certificate_set = 7;
+  // Deprecated: mTLS was removed. Devices without it never set this.
+  optional bool client_certificate_set = 7 [deprecated = true];
 
   // Whether the device reaches the broker, and why not.
   optional MqttBrokerConnection connection = 8;
