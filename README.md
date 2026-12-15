@@ -25,6 +25,8 @@ This project uses an **Envelope Pattern** to route messages.
 
 6. **[`docs/mqtt-relay.md`](docs/mqtt-relay.md) (MQTT Relay):** How the app reaches the device from anywhere through any MQTT broker, used as an untrusted relay for the secure channel: the per-client topics, client IDs, what the relay carries and how often (`[mqtt]` in `transport.toml`), the broker settings the app sets over BLE and how the device trusts the broker's certificate (`[mqtt.broker_settings]`), and optional broker hardening.
 
+7. **[`docs/sealed-state.md`](docs/sealed-state.md) (Sealed Retained State):** The last-known state the device keeps on the relay's broker, encrypted with a state key only enrolled clients get (`GetStateKeyCommand`), so the app can show it and notify while the car is unreachable; how the key rotates, the frame and its [test vectors](docs/sealed-state-vectors.json), and how the device's wall clock orders states (`[sealed_state]` in `transport.toml`).
+
 This allows the core firmware to route messages without needing to understand the contents of the payload, keeping the codebase modular. The `platform_id` allows the final destination (like the mobile app) to know which schema to use for decoding.
 
 ## 🛠️ How to Use This Repository

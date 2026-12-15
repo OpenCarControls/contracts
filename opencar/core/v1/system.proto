@@ -70,6 +70,14 @@ message SystemState {
   // a state update of its own whenever it changes. Unset on a firmware without
   // the MQTT relay.
   optional MqttBrokerState mqtt_broker = 12;
+
+  // The epoch of the device's current state key (docs/sealed-state.md), so a
+  // client that holds an older key fetches the new one (GetStateKeyCommand)
+  // while it is connected, without waiting for a sealed state it can't
+  // decrypt. Sent over BLE and through the secure channel, when the app
+  // subscribes or a session starts and whenever it changes. Unset on a
+  // firmware without the sealed state, or while the device has no state key.
+  optional uint32 state_key_epoch = 13;
 }
 
 // This contains a single system command.
@@ -140,6 +148,12 @@ message SystemCommand {
     // BLE only, from a validated phone. A refusal is answered with
     // SystemCommandResult.mqtt_broker_refusal.
     SetMqttClientCertificateCommand set_mqtt_client_certificate = 17;
+
+    // Asks for the state key, which decrypts the sealed retained state
+    // (docs/sealed-state.md). From an enrolled client, over BLE or through the
+    // secure channel: the only system command the channel carries. Answered
+    // with SystemCommandResult.state_key.
+    GetStateKeyCommand get_state_key = 18;
   }
 }
 
@@ -572,6 +586,9 @@ message SystemCommandResult {
     // For SetMqttBrokerCommand and SetMqttClientCertificateCommand, when the
     // device refused them (with COMMAND_STATUS_CODE_FAILED): why.
     MqttBrokerRefusal mqtt_broker_refusal = 6;
+
+    // For GetStateKeyCommand: the current state key and its epoch.
+    StateKey state_key = 7;
   }
 }
 
@@ -887,4 +904,27 @@ message MqttBrokerState {
 
   // The device has LTE, so it only accepts a mqtts:// broker.
   optional bool tls_required = 10;
+}
+
+// Asks the device for its state key (docs/sealed-state.md, "The state key").
+//
+// From an enrolled client only: over BLE, a phone with a client key enrolled
+// (EnrollClientKeyCommand); through the secure channel (LAN, relay), any
+// session, since only enrolled clients can open one. It is the only system
+// command the secure channel carries: the key reveals no more than the state a
+// session already receives. A phone with no key enrolled gets
+// COMMAND_STATUS_CODE_REJECTED_NOT_VALIDATED, and a device without a state key
+// (no random source yet) COMMAND_STATUS_CODE_FAILED. Answered with
+// SystemCommandResult.state_key.
+message GetStateKeyCommand {}
+
+// The key that encrypts the sealed retained state, and its epoch.
+message StateKey {
+  // 32 random bytes, the XChaCha20-Poly1305 key of the sealed state. A secret:
+  // the client keeps it in secure storage and never shows or logs it.
+  bytes key = 1;
+
+  // Its epoch, which the sealed state frame carries. Starts at 1 and grows by
+  // one each time the device rotates the key.
+  uint32 epoch = 2;
 }

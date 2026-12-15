@@ -15,8 +15,11 @@ device_topic_template = "opencar/{device_key_id}/d/{client_key_id}"
 device_topic_filter = "opencar/{device_key_id}/d/+"
 # Device -> client frames, one topic per client.
 client_topic_template = "opencar/{device_key_id}/c/{client_key_id}"
-# Reserved for the sealed retained state (a later phase).
+# The sealed retained state ([sealed_state], docs/sealed-state.md): published
+# by the device with state_qos and state_retain, read by any enrolled client.
 state_topic_template = "opencar/{device_key_id}/state"
+state_qos = 1
+state_retain = true
 # QoS of every frame on the device and client topics. Never retained.
 qos = 1
 retain = false
@@ -243,10 +246,12 @@ prologue_label = "opencar/secure/1"
 # The device key ID is the lowercase hex of the first key_id_bytes bytes of the
 # BLAKE2s-256 hash of the device's static public key.
 key_id_bytes = 10
-# Frame byte 0. 4 is reserved for the sealed retained state.
+# Frame byte 0. 4 is the sealed retained state ([sealed_state]), which isn't
+# part of a session.
 frame_type_handshake_init = 1
 frame_type_handshake_response = 2
 frame_type_transport = 3
+frame_type_sealed_state = 4
 frame_type_unknown_session = 5
 # Frame bytes 1-4: the session ID, chosen at random by the client.
 session_id_bytes = 4
@@ -282,3 +287,32 @@ max_client_label_bytes = 32
 # together; the rest are dropped unanswered. Bounds the X25519 work anyone who
 # can reach a transport (the LAN, the relay's broker) can make it do.
 max_handshake_inits_per_second = 8
+
+[sealed_state]
+# The last-known state any enrolled client can read without a session, from the
+# retained MQTT message on [mqtt] state_topic_template. See docs/sealed-state.md
+# and its test vectors, docs/sealed-state-vectors.json.
+aead = "XChaCha20-Poly1305"
+# The state key: key_bytes random bytes, and an epoch that starts at 1 and grows
+# by one at each rotation.
+key_bytes = 32
+epoch_bytes = 4
+# Frame: frame type (1 byte, [secure_channel] frame_type_sealed_state), the
+# epoch (epoch_bytes, big-endian), a random nonce (nonce_bytes), then the
+# ciphertext of one encoded DeviceToApp and its tag_bytes tag. The associated
+# data is the frame's first 1 + epoch_bytes bytes followed by the device key ID
+# (ASCII).
+nonce_bytes = 24
+tag_bytes = 16
+# Largest plaintext, as for [secure_channel] max_plaintext_bytes.
+max_plaintext_bytes = 4096
+# A changed basic state is published at most this often (seconds); the newest
+# one wins.
+min_interval_seconds = 60
+# Published again at least this often (seconds) while unchanged, so its
+# wall_clock_ms tells the app the device was online then.
+refresh_seconds = 900
+# The app ignores a sealed state whose wall_clock_ms is more than this ahead of
+# the phone's clock (seconds), so a device clock set wrong can't hide the newer
+# states that follow it.
+max_clock_skew_seconds = 300
