@@ -27,6 +27,8 @@ This project uses an **Envelope Pattern** to route messages.
 
 7. **[`docs/sealed-state.md`](docs/sealed-state.md) (Sealed Retained State):** The last-known state the device keeps on the relay's broker, encrypted with a state key only enrolled clients get (`GetStateKeyCommand`), so the app can show it and notify while the car is unreachable; how the key rotates, the frame and its [test vectors](docs/sealed-state-vectors.json), and how the device's wall clock orders states (`[sealed_state]` in `transport.toml`).
 
+8. **[`docs/state-freshness.md`](docs/state-freshness.md) (State Freshness):** How a state update says how old it is: when the device made it, when the car last sent data (a car asleep or a silent bus), and since when the basic state is unchanged.
+
 This allows the core firmware to route messages without needing to understand the contents of the payload, keeping the codebase modular. The `platform_id` allows the final destination (like the mobile app) to know which schema to use for decoding.
 
 ## 🛠️ How to Use This Repository
