@@ -1078,12 +1078,12 @@ message WifiState {
   optional string ip_address = 5;
 }
 
-// Whether the device's LTE uplink is online, and why not.
+// Whether the device's LTE uplink is online, and why not. A failure stays
+// reported while the device tries again, until it is online.
 enum LteConnection {
   // Unknown (not reported).
   LTE_CONNECTION_UNSPECIFIED = 0;
-  // Starting the modem, registering on the network or dialling, or waiting to
-  // retry after a failure.
+  // Starting the modem, registering on the network or dialling.
   LTE_CONNECTION_CONNECTING = 1;
   // Online, with an address.
   LTE_CONNECTION_CONNECTED = 2;
