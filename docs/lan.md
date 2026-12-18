@@ -6,7 +6,7 @@ LAN direct lets the app talk to the device on the local network (home WiFi) with
 
 - The device listens on TCP port 4734 (`tcp_port`) while it has an address on the network.
 - Every frame on the connection is a secure channel frame prefixed with its length, a 2-byte big-endian integer (`[secure_channel] stream_length_prefix_bytes`). A length of 0 or longer than the largest frame (a transport frame carrying `max_plaintext_bytes`) closes the connection.
-- The device accepts 2 connections at once (`max_clients`). When a new connection arrives and all are taken, it closes a connection that has no session yet if there is one, otherwise it refuses the new connection. It closes a connection that hasn't completed a handshake within `handshake_timeout_ms`, and one whose sessions have all ended (idle, expired or revoked).
+- The device accepts up to 2 connections at once (`max_clients`); a device short on RAM may accept fewer (the ESP32-C3 accepts 1). When a new connection arrives and all are taken, it closes a connection that has no session yet if there is one, otherwise it refuses the new connection. It closes a connection that hasn't completed a handshake within `handshake_timeout_ms`, and one whose sessions have all ended (idle, expired or revoked).
 - The app gives up on a TCP connection after 3000 ms (`connect_timeout_ms`) and tries the next address.
 - A session belongs to the connection it was made on (see "Sessions" in [secure-channel.md](secure-channel.md)): closing the connection ends it.
 - The app sends a keepalive (an empty transport frame) when it has sent nothing on its session for 60 s (`keepalive_seconds`), well within the session's idle timeout.
