@@ -98,6 +98,24 @@ message VehicleState {
 
   // The advanced vehicle specific state bytes, sent only over BLE.
   bytes advanced_state_bytes = 2;
+
+  // How long the basic state had been the same when the message was created,
+  // in milliseconds: the time since basic_state_bytes last differed from the
+  // ones the device sent before. The app subtracts it from the message's time
+  // to say since when the car has been in this state ("Locked since 23:24").
+  // Counted from the device's boot at most. Set with basic_state_bytes.
+  // Unlike wall_clock_ms, it doesn't need the device to know the time, so a
+  // change made before it did still gets one (docs/state-freshness.md).
+  optional uint64 basic_state_unchanged_ms = 3;
+
+  // How long ago, when the message was created, the device last received data
+  // from the car, in milliseconds: a frame the vehicle listens to, whether or
+  // not it changed the state. Small while the car is awake; it grows while the
+  // car is asleep or its bus is silent, when the state holds the values the
+  // car last sent. Unset while the device has received nothing from the car
+  // since it booted, or for a vehicle that doesn't report it
+  // (docs/state-freshness.md).
+  optional uint64 car_data_age_ms = 4;
 }
 
 // This holds a command response metadata and data.

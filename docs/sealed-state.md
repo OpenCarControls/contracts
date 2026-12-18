@@ -24,7 +24,7 @@ One frame per retained message, with no length prefix:
 
 - **Associated data:** the frame's first 5 bytes (the type and the epoch) followed by the device key ID in ASCII (20 characters). A frame republished on another device's topic, or relabeled with another epoch, fails to decrypt.
 - **Nonce:** random, which XChaCha20's 24 bytes make safe without a counter to keep across reboots.
-- **Plaintext:** one encoded `DeviceToApp` with `platform_id`, `state_update.vehicle_state.basic_state_bytes` (the basic state only, never `advanced_state_bytes`, as through the secure channel), and `wall_clock_ms`. At most `max_plaintext_bytes`. It is the whole basic state, not a partial update: the client merges it into its cache like any state update.
+- **Plaintext:** one encoded `DeviceToApp` with `platform_id`, `state_update.vehicle_state.basic_state_bytes` (the basic state only, never `advanced_state_bytes`, as through the secure channel), `wall_clock_ms`, and the state's ages, `basic_state_unchanged_ms` and `car_data_age_ms` ([state-freshness.md](state-freshness.md)). At most `max_plaintext_bytes`. It is the whole basic state, not a partial update: the client merges it into its cache like any state update.
 - A frame that is too short (under 45 bytes), has another type, has an epoch the client has no key for, or fails to decrypt is ignored.
 
 ## Freshness
@@ -34,7 +34,7 @@ Anyone with access to the broker can republish an old sealed state; the device h
 - **The device's clock:** SNTP on WiFi, the cellular network's time on LTE (`AT+CCLK?`), the system clock on a PC. `DeviceToApp.wall_clock_ms` is the Unix time in milliseconds, set on every message once the device knows the time. `timestamp_ms` stays the device's uptime.
 - **The device publishes a sealed state only while it knows the time.** A sealed state without `wall_clock_ms` is ignored.
 - **The app keeps the newest:** it ignores a sealed state that isn't newer than the one it holds for that vehicle, by `wall_clock_ms`, so a replayed state never replaces a newer one. It also ignores one more than `max_clock_skew_seconds` (300 s) ahead of the phone's clock, so a device clock set wrong (SNTP isn't authenticated) can't make every later state look older.
-- **Its age** is the phone's time minus `wall_clock_ms`. The app shows it ("as of 12 minutes ago"), so a state the broker withholds or replays reads as old, never as current. A wrong device clock can make states look older or be ignored, never make an old state look new.
+- **Its age** is the phone's time minus `wall_clock_ms`: when the device last vouched for the state, which it refreshes every `refresh_seconds` while unchanged. Since when the state is unchanged, and when the car last sent data, are `wall_clock_ms` minus the state's ages ([state-freshness.md](state-freshness.md)). The app shows it ("as of 12 minutes ago"), so a state the broker withholds or replays reads as old, never as current. A wrong device clock can make states look older or be ignored, never make an old state look new.
 
 ## Publishing
 
