@@ -13,8 +13,8 @@ message SystemState {
   // The uptime of the device in seconds.
   uint32 uptime_s = 3;
 
-  // The LTE signal strength in dBm.
-  int32 lte_rssi = 4;
+  // Deprecated: never sent. The LTE signal is in lte (LteState.rssi_dbm).
+  int32 lte_rssi = 4 [deprecated = true];
 
   // Whether the device may transmit on the car's CAN buses, and which of the
   // conditions for it hold. BLE only. Sent in a state update of its own (with
@@ -78,6 +78,18 @@ message SystemState {
   // subscribes or a session starts and whenever it changes. Unset on a
   // firmware without the sealed state, or while the device has no state key.
   optional uint32 state_key_epoch = 13;
+
+  // The device's WiFi network: the one set over BLE and whether the device is
+  // on it (docs/device-network.md). BLE only. Sent with can_access when the
+  // app subscribes, and in a state update of its own whenever it changes.
+  // Unset on a device without WiFi (the PC board).
+  optional WifiState wifi = 14;
+
+  // The device's LTE uplink: whether it is online, and why not
+  // (docs/device-network.md). BLE only. Sent with can_access when the app
+  // subscribes, and in a state update of its own whenever it changes. Unset on
+  // a device without LTE.
+  optional LteState lte = 15;
 }
 
 // This contains a single system command.
@@ -153,6 +165,18 @@ message SystemCommand {
     // secure channel: the only system command the channel carries. Answered
     // with SystemCommandResult.state_key.
     GetStateKeyCommand get_state_key = 18;
+
+    // Sets the WiFi network the device joins. BLE only, from a validated
+    // phone. A refusal is answered with SystemCommandResult.wifi_refusal.
+    SetWifiNetworkCommand set_wifi_network = 19;
+
+    // Removes the WiFi network set over BLE: the device leaves it. BLE only,
+    // from a validated phone.
+    ClearWifiNetworkCommand clear_wifi_network = 20;
+
+    // Lists the WiFi networks the device can see. BLE only, from a validated
+    // phone. Answered with SystemCommandResult.wifi_networks.
+    ScanWifiNetworksCommand scan_wifi_networks = 21;
   }
 }
 
@@ -588,6 +612,13 @@ message SystemCommandResult {
 
     // For GetStateKeyCommand: the current state key and its epoch.
     StateKey state_key = 7;
+
+    // For SetWifiNetworkCommand, when the device refused it (with
+    // COMMAND_STATUS_CODE_FAILED): why.
+    WifiRefusal wifi_refusal = 8;
+
+    // For ScanWifiNetworksCommand: the networks the device found.
+    WifiNetworks wifi_networks = 9;
   }
 }
 
@@ -930,4 +961,148 @@ message StateKey {
   // Its epoch, which the sealed state frame carries. Starts at 1 and grows by
   // one each time the device rotates the key.
   uint32 epoch = 2;
+}
+
+// Sets the WiFi network the device joins (docs/device-network.md), replacing
+// any set before. One network: the device doesn't keep a list. The device
+// stores it in flash and joins it at once, without trying it first: the app
+// follows WifiState.connection to see whether it works. It is the only way to
+// give the device a WiFi network: none is compiled into the firmware.
+//
+// BLE only: never accepted through the secure channel (LAN, relay), since it
+// carries the network's password and the LAN connection it would change. From
+// a phone validated for the identified car (otherwise
+// COMMAND_STATUS_CODE_REJECTED_NOT_VALIDATED). Anything invalid is refused with
+// COMMAND_STATUS_CODE_FAILED and SystemCommandResult.wifi_refusal, and the
+// stored network stays as it was. The size limits are in transport.toml,
+// [wifi].
+message SetWifiNetworkCommand {
+  // The network's name (SSID), 1 to [wifi] max_ssid_bytes bytes.
+  string ssid = 1;
+
+  // The password (WPA2/WPA3 personal passphrase). Unset keeps the stored one
+  // when the SSID is the one stored (the app can't read it back); set and
+  // empty means an open network. Never reported back, never logged.
+  optional string password = 2;
+}
+
+// Removes the WiFi network set over BLE: the device leaves it and stays off
+// WiFi until a phone sets one.
+message ClearWifiNetworkCommand {}
+
+// Lists the WiFi networks the device can see, strongest first. The scan takes
+// a few seconds ([wifi] scan_timeout_ms); the device answers once it is done.
+// A device still trying to join its network pauses that while it scans.
+message ScanWifiNetworksCommand {}
+
+// Why the device refused a WiFi network.
+enum WifiRefusalReason {
+  // Unknown (a newer firmware). The app shows a generic failure.
+  WIFI_REFUSAL_REASON_UNSPECIFIED = 0;
+  // The SSID is empty or longer than [wifi] max_ssid_bytes.
+  WIFI_REFUSAL_REASON_INVALID_SSID = 1;
+  // The password isn't empty and isn't [wifi] min_password_bytes to
+  // max_password_bytes long, or no password was given for a new SSID.
+  WIFI_REFUSAL_REASON_INVALID_PASSWORD = 2;
+  // The device has no WiFi.
+  WIFI_REFUSAL_REASON_NOT_SUPPORTED = 3;
+  // The device couldn't store the network. The old one stays.
+  WIFI_REFUSAL_REASON_STORAGE_FAILED = 4;
+}
+
+// A refused WiFi network.
+message WifiRefusal {
+  // Why it was refused.
+  WifiRefusalReason reason = 1;
+}
+
+// The WiFi networks a scan found.
+message WifiNetworks {
+  // Strongest first, one entry per SSID (its strongest access point), at most
+  // [wifi] max_scan_results. Hidden networks (no SSID) are left out.
+  repeated WifiNetwork networks = 1;
+}
+
+// A WiFi network a scan found.
+message WifiNetwork {
+  // Its name (SSID).
+  string ssid = 1;
+
+  // The signal strength of its strongest access point, in dBm.
+  int32 rssi_dbm = 2;
+
+  // It needs a password (any security but open).
+  bool secured = 3;
+
+  // The device can't join it: it uses WPA2/WPA3 Enterprise, WEP or another
+  // security the device doesn't support.
+  bool unsupported = 4;
+}
+
+// Whether the device is on its WiFi network, and why not.
+enum WifiConnection {
+  // Unknown (not reported).
+  WIFI_CONNECTION_UNSPECIFIED = 0;
+  // No network is set: WiFi is off.
+  WIFI_CONNECTION_NOT_CONFIGURED = 1;
+  // Joining the network or waiting for an address, or waiting to retry after a
+  // failure (the last failure stays reported until joining works).
+  WIFI_CONNECTION_CONNECTING = 2;
+  // Joined, with an address.
+  WIFI_CONNECTION_CONNECTED = 3;
+  // No access point with this SSID answered.
+  WIFI_CONNECTION_NOT_FOUND = 4;
+  // The network refused the password (or the handshake that checks it timed
+  // out, which is how most access points answer a wrong one).
+  WIFI_CONNECTION_WRONG_PASSWORD = 5;
+  // Joining failed for another reason.
+  WIFI_CONNECTION_FAILED = 6;
+}
+
+// The device's WiFi network, as the app can read it back. The password is
+// write-only: never here.
+message WifiState {
+  // The network's name (SSID). Unset while no network is set.
+  optional string ssid = 1;
+
+  // A password is set (false for an open network).
+  optional bool password_set = 2;
+
+  // Whether the device is on the network, and why not.
+  optional WifiConnection connection = 3;
+
+  // The signal strength in dBm, while connected.
+  optional int32 rssi_dbm = 4;
+
+  // The device's IPv4 address on the network, while connected.
+  optional string ip_address = 5;
+}
+
+// Whether the device's LTE uplink is online, and why not.
+enum LteConnection {
+  // Unknown (not reported).
+  LTE_CONNECTION_UNSPECIFIED = 0;
+  // Starting the modem, registering on the network or dialling, or waiting to
+  // retry after a failure.
+  LTE_CONNECTION_CONNECTING = 1;
+  // Online, with an address.
+  LTE_CONNECTION_CONNECTED = 2;
+  // The SIM is missing, locked (PUK), needs a PIN the firmware wasn't built
+  // with, or refused it. The device stops trying until it restarts.
+  LTE_CONNECTION_SIM_ERROR = 3;
+  // The network denied registration (check the SIM's plan), or registering
+  // timed out.
+  LTE_CONNECTION_NO_SERVICE = 4;
+  // The modem doesn't answer.
+  LTE_CONNECTION_MODEM_NOT_RESPONDING = 5;
+}
+
+// The device's LTE uplink. Its settings (APN, login, SIM PIN) are compiled
+// into the firmware.
+message LteState {
+  // Whether it is online, and why not.
+  optional LteConnection connection = 1;
+
+  // The signal strength in dBm, when the modem reported one.
+  optional int32 rssi_dbm = 2;
 }

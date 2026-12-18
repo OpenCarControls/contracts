@@ -29,6 +29,8 @@ This project uses an **Envelope Pattern** to route messages.
 
 8. **[`docs/state-freshness.md`](docs/state-freshness.md) (State Freshness):** How a state update says how old it is: when the device made it, when the car last sent data (a car asleep or a silent bus), and since when the basic state is unchanged.
 
+9. **[`docs/device-network.md`](docs/device-network.md) (Device Network):** How the app sets the device's WiFi network over BLE and scans for networks (`[wifi]` in `transport.toml`), how it reads the WiFi and LTE status back, and which remote access (LAN direct, a broker) each network allows.
+
 This allows the core firmware to route messages without needing to understand the contents of the payload, keeping the codebase modular. The `platform_id` allows the final destination (like the mobile app) to know which schema to use for decoding.
 
 ## 🛠️ How to Use This Repository

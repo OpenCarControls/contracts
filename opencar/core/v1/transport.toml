@@ -76,6 +76,20 @@ public_roots = [
   "USERTrust RSA Certification Authority",
 ]
 
+[wifi]
+# The WiFi network the app sets over BLE (SetWifiNetworkCommand) and the scan
+# (ScanWifiNetworksCommand). See docs/device-network.md.
+# Longest SSID, in bytes (802.11).
+max_ssid_bytes = 32
+# A WPA2/WPA3 personal passphrase is 8 to 63 characters; 64 hex digits is the
+# raw key. An open network has an empty password.
+min_password_bytes = 8
+max_password_bytes = 64
+# Most networks a scan answers with (WifiNetworks.networks).
+max_scan_results = 20
+# How long the app waits for a scan's answer before giving up.
+scan_timeout_ms = 15000
+
 [lan]
 # LAN direct: the app connects straight to the device on the local network
 # over TCP and talks to it through the secure channel ([secure_channel]), with
