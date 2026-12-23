@@ -31,6 +31,8 @@ This project uses an **Envelope Pattern** to route messages.
 
 9. **[`docs/device-network.md`](docs/device-network.md) (Device Network):** How the app sets the device's WiFi network over BLE and scans for networks (`[wifi]` in `transport.toml`), how it reads the WiFi and LTE status back, and which remote access (LAN direct, a broker) each network allows.
 
+10. **[`docs/firmware-update.md`](docs/firmware-update.md) (Firmware Update):** How the app updates the device's firmware over BLE: the signed manifest that says which device an image is for, the transfer and how it resumes (`[firmware_update]` in `transport.toml`), who may update and when, going back to the previous firmware, and moving a device to another car.
+
 This allows the core firmware to route messages without needing to understand the contents of the payload, keeping the codebase modular. The `platform_id` allows the final destination (like the mobile app) to know which schema to use for decoding.
 
 ## 🛠️ How to Use This Repository
