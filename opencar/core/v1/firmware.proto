@@ -85,14 +85,20 @@ message FirmwareDataCommand {
 // image stays, so the app can send this again.
 message FinishFirmwareUpdateCommand {}
 
-// Gives up the update the sending phone started. The running firmware is
-// untouched.
+// Gives up the update under way, also one that another phone started: any phone
+// that may update can send it. Succeeds when there is none, and is refused
+// while the device checks the image (FIRMWARE_REFUSAL_REASON_BUSY). The running
+// firmware is untouched.
 message CancelFirmwareUpdateCommand {}
 
 // How far a firmware update is.
 message FirmwareUpdateProgress {
-  // The bytes written to flash so far: where the next FirmwareDataCommand
-  // starts, apart from the ones already on their way.
+  // Answering StartFirmwareUpdateCommand: where the next FirmwareDataCommand
+  // starts. When resuming, that is after every piece the device has accepted,
+  // including those it is still writing.
+  //
+  // Answering the other commands: the bytes written to flash so far. The pieces
+  // already on their way come after it.
   uint32 next_offset = 1;
 
   // The image's size, from the manifest.
@@ -124,7 +130,9 @@ enum FirmwareRefusalReason {
   // The running firmware is itself an update still on trial
   // (FirmwareState.on_trial): the other slot holds the one to go back to.
   FIRMWARE_REFUSAL_REASON_ON_TRIAL = 9;
-  // No update is under way (it was cancelled, or the device restarted).
+  // The phone has no update under way: it was cancelled, another phone took it
+  // over, nothing came for [firmware_update] idle_timeout_seconds, or the
+  // device restarted.
   FIRMWARE_REFUSAL_REASON_NOT_STARTED = 10;
   // The data doesn't start where the last piece ended, is empty, too long or
   // goes past the image's end, or the image isn't complete yet. next_offset

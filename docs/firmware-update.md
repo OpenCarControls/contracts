@@ -29,9 +29,9 @@ The signature is Ed25519, over `signature_label`, a `0x00` byte and the encoded 
 
 - **Pieces** are `max_data_bytes` long, except the last one, and are sent in order. The app may have `max_data_in_flight` of them without an answer, so the link stays busy while the device writes.
 - **A lost piece** (a BLE message is dropped when a chunk goes missing) shows as `FIRMWARE_REFUSAL_REASON_WRONG_OFFSET` on the next one, with the offset to go on from, or as no answer within `answer_timeout_ms`. The app then sends `StartFirmwareUpdateCommand` again.
-- **Resuming.** Starting again with the same manifest goes on from the last byte written, also after a disconnect, and also from another phone that may update. The phone that started last is the one sending. Another manifest starts over, except while the device checks an image (`FIRMWARE_REFUSAL_REASON_BUSY`). The device forgets the update when it restarts, or after `idle_timeout_seconds` with nothing received.
+- **Resuming.** Starting again with the same manifest goes on after the last piece the device accepted (it may still be writing it), also after a disconnect, and also from another phone that may update. The phone that started last is the one sending. Another manifest starts over, except while the device checks an image (`FIRMWARE_REFUSAL_REASON_BUSY`). The device forgets the update when it restarts, or after `idle_timeout_seconds` with nothing received.
 - **Finishing.** The device reads the image back from flash and compares its SHA-256 with the manifest's, then selects it for the next boot. `FIRMWARE_REFUSAL_REASON_CAR_NOT_PARKED` here keeps the image: the app asks the user to park and finishes again.
-- **Cancelling** (`CancelFirmwareUpdateCommand`) or stopping halfway leaves the running firmware as it was.
+- **Cancelling** (`CancelFirmwareUpdateCommand`, from any phone that may update) or stopping halfway leaves the running firmware as it was.
 
 ## Trial and going back
 
