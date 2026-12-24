@@ -385,7 +385,7 @@ enum CanReadWriteApproval {
 // Which commands the device accepts right now, from the vehicle state. The
 // device rejects any other command with
 // COMMAND_STATUS_CODE_REJECTED_UNAVAILABLE, even if the app sends it anyway.
-// The app greys out unavailable commands and shows no reason.
+// The app greys out unavailable commands and says why when the device does.
 //
 // Commands are identified by their field number in the vehicle's command
 // oneof, so this stays vehicle-agnostic: the keys of `basic` are the field
@@ -403,6 +403,23 @@ message CommandAvailability {
   // Availability of the advanced commands by field number. BLE only: never
   // sent through the secure channel (LAN, MQTT relay).
   map<uint32, CommandAvailabilityState> advanced = 2;
+
+  // Why each UNAVAILABLE basic command is unavailable, by field number: one
+  // short English sentence the app shows as is ("The car is driving."), the
+  // first requirement the command doesn't meet.
+  //
+  // Only the vehicle's own reasons. There is no entry when the command is held
+  // back for a reason the app already knows from another state: the device is
+  // read-only (CanAccessState), the phone isn't validated (PhoneAccessState),
+  // or the command needs Bluetooth.
+  //
+  // A reason belongs to the state reported with it. A report that has a command
+  // in `basic` but not here clears the reason the app had for it, so don't
+  // rely on a plain merge.
+  map<uint32, string> basic_unavailable_reasons = 3;
+
+  // The same for the commands in `advanced`. BLE only, like them.
+  map<uint32, string> advanced_unavailable_reasons = 4;
 }
 
 // Whether a command can be run right now.
