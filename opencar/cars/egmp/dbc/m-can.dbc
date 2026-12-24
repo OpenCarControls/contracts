@@ -1022,6 +1022,10 @@ BO_ 1215 HU_NAVI_V2_3_STUB_E: 8 Vector__XXX
    SG_ STUB_V2_3_CyclicCounter : 56|3@1+ (1,0) [0|7] "" Vector__XXX
    SG_ STUB_V2_3_LastStubAtOffset : 59|5@1+ (1,0) [0|31] "" Vector__XXX
 
+BO_ 1221 CHARGE_LIMIT_REQUEST: 8 Vector__XXX
+   SG_ AC_Charge_Limit_Request : 32|8@1+ (0.5,0) [0|127.5] "%" Vector__XXX
+   SG_ DC_Charge_Limit_Request : 40|8@1+ (0.5,0) [0|127.5] "%" Vector__XXX
+
 BO_ 1224 HU_TMU_E: 8 Vector__XXX
    SG_ HU_eCallStatus : 19|5@1+ (1,0) [0|31] "" Vector__XXX
    SG_ C_SHVU_DTC_Mode : 26|6@1+ (1,0) [0|63] "" Vector__XXX
@@ -1272,6 +1276,9 @@ CM_ SG_ 605 Cand_Heater_Power_25D "Candidate from EV6 CAN logs: 45-46 while the 
 CM_ SG_ 337 AC_Charge_Limit "Verified on an EV6 against CAN logs with timed notes: AC charge limit set in the head unit, applied about 3 s after the change. 0x1F9 bytes 2-3 carry the same pair.";
 CM_ SG_ 337 DC_Charge_Limit "Verified on an EV6 against CAN logs with timed notes: DC charge limit set in the head unit.";
 CM_ SG_ 435 Cabin_Temperature "Verified on an EV6 against CAN logs with a thermometer next to the cabin sensor: about 1 C above it (10 to 20 C while heating); drops with the climate off.";
+CM_ BO_ 1221 "From egmpdbc (github.com/tylerharvey/egmpdbc, testing branch), not checked in our own logs: the head unit's request to change a charge limit. Three frames with the new value about 40 ms apart, then three with all bytes FF. FF in a limit's byte leaves it unchanged; only one limit changes per request. The limit bytes were captured on an EV6 (50 to 100% in steps of 10); the whole frame, FF FF 3F FF <ac> <dc> FF FF, only on an Ioniq 5. The car answers in CHARGE_LIMITS. OpenCarControls sends the same six frames for its charge limit command.";
+CM_ SG_ 1221 AC_Charge_Limit_Request "From egmpdbc, EV6 capture: new AC charge limit; 0xFF for no change.";
+CM_ SG_ 1221 DC_Charge_Limit_Request "From egmpdbc, EV6 capture: new DC charge limit; 0xFF for no change.";
 CM_ SG_ 504 Charging_Time_To_Limit "Verified on an EV6 against CAN logs with timed notes: minutes to the charge limit for the charge in progress, AC and DC, as the cluster shows; 0 when not charging. Byte 6 was only set once (420 min).";
 CM_ SG_ 551 Outdoor_Temperature_F "Verified on an EV6 against CAN logs: outside temperature while the car displays Fahrenheit (44.5 F for 45 F shown, 7 C); 255 while it displays Celsius.";
 CM_ SG_ 898 DATC_TempDispUnitSta "Verified on an EV6 against CAN logs with timed notes: temperature display unit.";
