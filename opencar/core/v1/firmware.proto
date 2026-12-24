@@ -1,0 +1,173 @@
+syntax = "proto3";
+package opencar.core.v1;
+
+// What a firmware image is and which device it is for. The signed part of a
+// firmware update (docs/firmware-update.md).
+message FirmwareManifest {
+  // The vehicle platform the image is for, as platform_name in the platform's
+  // meta.toml (e.g. "opencar.cars.egmp.v1").
+  string platform_name = 1;
+
+  // The platform's ID, as platform_id in its meta.toml.
+  uint32 platform_id = 2;
+
+  // The hardware profile the image is built for (e.g.
+  // "meatpi-wican-esp32c3"): pins, CAN transceiver and chip are specific to it.
+  string hardware_profile = 3;
+
+  // The release's version, SemVer without a leading "v" (e.g. "0.34.0").
+  string version = 4;
+
+  // The image's size, in bytes.
+  uint32 image_size = 5;
+
+  // The SHA-256 of the image, 32 bytes.
+  bytes image_sha256 = 6;
+}
+
+// A firmware manifest and its signature. The signature covers the manifest's
+// bytes as they are here, so nothing has to encode it the same way twice.
+message SignedFirmwareManifest {
+  // An encoded FirmwareManifest, at most [firmware_update] max_manifest_bytes.
+  bytes manifest = 1;
+
+  // The Ed25519 signature (64 bytes) of [firmware_update] signature_label, a
+  // 0x00 byte, then the manifest bytes.
+  bytes signature = 2;
+}
+
+// A release's firmware update file ([firmware_update] package_extension): all
+// the app needs to update a device. Never sent to the device whole.
+message FirmwarePackage {
+  // The signed manifest, for StartFirmwareUpdateCommand.
+  SignedFirmwareManifest signed_manifest = 1;
+
+  // The firmware image (an ESP-IDF app image on ESP32 devices), for
+  // FirmwareDataCommand.
+  bytes image = 2;
+}
+
+// Starts a firmware update, or resumes the one that was started with the
+// same manifest. Answered with SystemCommandResult.firmware_update, or
+// firmware_refusal when refused. See docs/firmware-update.md.
+//
+// BLE only. From a bonded phone while no phone is validated for the car, and
+// from a validated phone after that (otherwise
+// COMMAND_STATUS_CODE_REJECTED_NOT_VALIDATED), like RestartCommand.
+message StartFirmwareUpdateCommand {
+  // From the release's FirmwarePackage. The device checks the signature and
+  // that the image is for its hardware before it erases anything.
+  SignedFirmwareManifest signed_manifest = 1;
+
+  // Accept an image for another vehicle platform than the one the device runs,
+  // to move it to another car. The device then forgets what belongs to the old
+  // car once the new firmware works (docs/firmware-update.md, "Another car").
+  // Without it, such an image is refused
+  // (FIRMWARE_REFUSAL_REASON_OTHER_PLATFORM).
+  bool allow_platform_change = 2;
+}
+
+// Sends one piece of the image. Answered with
+// SystemCommandResult.firmware_update once it is written to flash.
+message FirmwareDataCommand {
+  // Where the piece starts in the image: the end of the piece sent before it.
+  // Any other offset is refused (FIRMWARE_REFUSAL_REASON_WRONG_OFFSET); the app
+  // goes on from FirmwareRefusal.next_offset.
+  uint32 offset = 1;
+
+  // The piece, [firmware_update] max_data_bytes long except the last one.
+  bytes data = 2;
+}
+
+// Ends the update once the whole image is written: the device checks the
+// image's SHA-256, selects it and, after its answer, restarts into it. Refused
+// while the car isn't parked (FIRMWARE_REFUSAL_REASON_CAR_NOT_PARKED): the
+// image stays, so the app can send this again.
+message FinishFirmwareUpdateCommand {}
+
+// Gives up the update under way, also one that another phone started: any phone
+// that may update can send it. Succeeds when there is none, and is refused
+// while the device checks the image (FIRMWARE_REFUSAL_REASON_BUSY). The running
+// firmware is untouched.
+message CancelFirmwareUpdateCommand {}
+
+// How far a firmware update is.
+message FirmwareUpdateProgress {
+  // Answering StartFirmwareUpdateCommand: where the next FirmwareDataCommand
+  // starts. When resuming, that is after every piece the device has accepted,
+  // including those it is still writing.
+  //
+  // Answering the other commands: the bytes written to flash so far. The pieces
+  // already on their way come after it.
+  uint32 next_offset = 1;
+
+  // The image's size, from the manifest.
+  uint32 image_size = 2;
+}
+
+// Why the device refused a firmware update command.
+enum FirmwareRefusalReason {
+  // Unknown (a newer firmware). The app shows a generic failure.
+  FIRMWARE_REFUSAL_REASON_UNSPECIFIED = 0;
+  // The device can't be updated this way: it was flashed without update slots,
+  // or its build has no key to check updates with.
+  FIRMWARE_REFUSAL_REASON_NOT_SUPPORTED = 1;
+  // The signature isn't one of this device's trusted keys'.
+  FIRMWARE_REFUSAL_REASON_INVALID_SIGNATURE = 2;
+  // The manifest doesn't parse or is incomplete.
+  FIRMWARE_REFUSAL_REASON_INVALID_MANIFEST = 3;
+  // The image is for another hardware profile.
+  FIRMWARE_REFUSAL_REASON_OTHER_HARDWARE = 4;
+  // The image is for another vehicle platform, and
+  // StartFirmwareUpdateCommand.allow_platform_change isn't set.
+  FIRMWARE_REFUSAL_REASON_OTHER_PLATFORM = 5;
+  // The image doesn't fit in the device's update slot.
+  FIRMWARE_REFUSAL_REASON_TOO_LARGE = 6;
+  // The car is awake and not in park.
+  FIRMWARE_REFUSAL_REASON_CAR_NOT_PARKED = 7;
+  // The device is checking or installing an update.
+  FIRMWARE_REFUSAL_REASON_BUSY = 8;
+  // The running firmware is itself an update still on trial
+  // (FirmwareState.on_trial): the other slot holds the one to go back to.
+  FIRMWARE_REFUSAL_REASON_ON_TRIAL = 9;
+  // The phone has no update under way: it was cancelled, another phone took it
+  // over, nothing came for [firmware_update] idle_timeout_seconds, or the
+  // device restarted.
+  FIRMWARE_REFUSAL_REASON_NOT_STARTED = 10;
+  // The data doesn't start where the last piece ended, is empty, too long or
+  // goes past the image's end, or the image isn't complete yet. next_offset
+  // says where to go on.
+  FIRMWARE_REFUSAL_REASON_WRONG_OFFSET = 11;
+  // The written image isn't the one in the manifest. The update is over.
+  FIRMWARE_REFUSAL_REASON_IMAGE_MISMATCH = 12;
+  // The device couldn't write its flash. The update is over.
+  FIRMWARE_REFUSAL_REASON_STORAGE_FAILED = 13;
+}
+
+// A refused firmware update command.
+message FirmwareRefusal {
+  // Why it was refused.
+  FirmwareRefusalReason reason = 1;
+
+  // With FIRMWARE_REFUSAL_REASON_WRONG_OFFSET, where the next
+  // FirmwareDataCommand must start.
+  uint32 next_offset = 2;
+}
+
+// The firmware the device runs, for finding its updates. The version is in
+// SystemState.firmware_version.
+message FirmwareState {
+  // The hardware profile it was built for (FirmwareManifest.hardware_profile).
+  optional string hardware_profile = 1;
+
+  // The device takes firmware updates over BLE.
+  optional bool update_supported = 2;
+
+  // The firmware was just installed and hasn't proven that it works yet. If
+  // the device restarts now, it goes back to the firmware it ran before.
+  optional bool on_trial = 3;
+
+  // The device's last update didn't work: the device went back to the
+  // firmware it ran before. Until the next update starts.
+  optional bool rolled_back = 4;
+}

@@ -248,6 +248,29 @@ pairing = "Recommended before enabling control commands."
 mtu = "Request ble.payload.att_mtu after connecting. Chunk data size is the negotiated MTU minus 5 bytes (3 ATT + 2 chunk header)."
 fragmentation = "Every message is sent as chunks with a 2-byte header (LAST flag + 7-bit index, message sequence number) followed by the message and its CRC-32, up to ble.payload.max_message_bytes reassembled. Partial messages are discarded on disconnect, index gap, sequence mismatch, timeout or CRC mismatch. See docs/ble-fragmentation.md."
 
+[firmware_update]
+# Firmware updates over BLE (StartFirmwareUpdateCommand). See
+# docs/firmware-update.md.
+# Ed25519 over this label, a 0x00 byte, then the manifest bytes.
+signature_label = "opencar/firmware-update/1"
+# Longest SignedFirmwareManifest.manifest the device accepts, in bytes.
+max_manifest_bytes = 512
+# Image bytes per FirmwareDataCommand, exactly this many except in the last one.
+# A multiple of the flash page (256 bytes) that fills 15 BLE chunks.
+max_data_bytes = 3584
+# FirmwareDataCommands the app may have sent without an answer yet. The device
+# has the memory for this many.
+max_data_in_flight = 2
+# How long (ms) the app waits for an answer before it resumes the update with
+# StartFirmwareUpdateCommand. Finishing takes longer: the device reads the whole
+# image back to check it.
+answer_timeout_ms = 5000
+finish_timeout_ms = 30000
+# The device drops an update that got nothing for this long (seconds).
+idle_timeout_seconds = 600
+# Extension of a release's FirmwarePackage file.
+package_extension = "ocfw"
+
 [secure_channel]
 # The end-to-end encrypted channel between a client (the app) and the device,
 # the same on every transport that carries it (LAN, MQTT relay). See

@@ -1,6 +1,8 @@
 syntax = "proto3";
 package opencar.core.v1;
 
+import "opencar/core/v1/firmware.proto";
+
 // This holds the system specific state.
 message SystemState {
   // The current firmware version string, based on the Github official tagged
@@ -90,6 +92,11 @@ message SystemState {
   // subscribes, and in a state update of its own whenever it changes. Unset on
   // a device without LTE.
   optional LteState lte = 15;
+
+  // The firmware the device runs and whether it takes updates
+  // (docs/firmware-update.md). BLE only. Sent with can_access, together with
+  // firmware_version, hardware_type and uptime_s. Unset on an older firmware.
+  optional FirmwareState firmware = 16;
 }
 
 // This contains a single system command.
@@ -177,6 +184,22 @@ message SystemCommand {
     // Lists the WiFi networks the device can see. BLE only, from a validated
     // phone. Answered with SystemCommandResult.wifi_networks.
     ScanWifiNetworksCommand scan_wifi_networks = 21;
+
+    // Starts or resumes a firmware update (docs/firmware-update.md). BLE only,
+    // from a validated phone, or a bonded one while no phone is validated.
+    // Answered with SystemCommandResult.firmware_update or firmware_refusal,
+    // like the three commands below.
+    StartFirmwareUpdateCommand start_firmware_update = 22;
+
+    // Sends a piece of the firmware image. From the phone that started the
+    // update, like the two commands below.
+    FirmwareDataCommand firmware_data = 23;
+
+    // Checks the firmware image and restarts into it.
+    FinishFirmwareUpdateCommand finish_firmware_update = 24;
+
+    // Gives up the firmware update.
+    CancelFirmwareUpdateCommand cancel_firmware_update = 25;
   }
 }
 
@@ -619,6 +642,12 @@ message SystemCommandResult {
 
     // For ScanWifiNetworksCommand: the networks the device found.
     WifiNetworks wifi_networks = 9;
+
+    // For the firmware update commands: how far the update is.
+    FirmwareUpdateProgress firmware_update = 10;
+
+    // For the firmware update commands, when the device refused one: why.
+    FirmwareRefusal firmware_refusal = 11;
   }
 }
 
