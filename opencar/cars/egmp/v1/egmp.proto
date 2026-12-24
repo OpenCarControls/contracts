@@ -254,6 +254,8 @@ message BasicCommand {
     ClimateControlCommand climate_control_command = 4;
     // A command to control the windows.
     WindowCommand window_command = 5;
+    // A command to set the AC or DC charge limit.
+    ChargeLimitCommand charge_limit_command = 6;
   }
 }
 
@@ -304,6 +306,25 @@ message WindowCommand {
 
   // The window action to perform.
   WindowAction action = 1;
+}
+
+// Command to set one of the two charge limits. The response comes once the car reports the
+// new limit, or fails if it doesn't take it, which can take several seconds.
+message ChargeLimitCommand {
+  // Represent the chargers a limit applies to.
+  enum ChargerType {
+    // Unknown charger type; the command is refused.
+    CHARGER_TYPE_UNSPECIFIED = 0;
+    // The limit for AC charging (ac_charge_limit_percent).
+    CHARGER_TYPE_AC = 1;
+    // The limit for DC fast charging (dc_charge_limit_percent).
+    CHARGER_TYPE_DC = 2;
+  }
+
+  // Which limit to set.
+  ChargerType charger_type = 1;
+  // The new limit as a percentage: 50 to 100 in steps of 10, as in the car's settings.
+  uint32 limit_percent = 2;
 }
 
 // This contains a single advanced command.
