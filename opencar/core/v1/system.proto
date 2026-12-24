@@ -116,7 +116,7 @@ message SystemCommand {
     // Returns the currently bonded BLE phones.
     ListPairedPhonesCommand list_paired_phones = 4;
 
-    // Removes one bonded BLE phone by its stable device ID.
+    // Removes one bonded BLE phone by its stable device ID, or the sender.
     RemovePairedPhoneCommand remove_paired_phone = 5;
 
     // Removes all bonded BLE phones.
@@ -267,15 +267,28 @@ message CanDebugFilter {
 // SystemCommandResult.paired_phones.
 message ListPairedPhonesCommand {}
 
-// Requests removal of a single bonded BLE phone. Removing a phone validated
-// for the identified car needs a validated phone (see PhoneTrustLevel).
+// Requests removal of a single bonded BLE phone: its bond, its validation and
+// its client key.
+//
+// A phone can always remove its own bond. Removing another phone needs a phone
+// validated for the identified car (REJECTED_NOT_VALIDATED otherwise), and an
+// open pairing window (REJECTED_UNAVAILABLE otherwise).
+//
+// Answered with a CommandResponse: a success once the bond is removed. The
+// device then disconnects the removed phone if it is connected. A phone that
+// removes itself gets the answer first, but the link can also end before it.
+//
+// The last phone can remove itself too. The pairing window doesn't open then:
+// a device without a pairing button opens it at its next power-up.
 message RemovePairedPhoneCommand {
-  // Stable firmware-owned identifier for the bonded phone.
+  // Stable firmware-owned identifier for the bonded phone. Empty for the phone
+  // that sends the command, which the device knows from its connection.
   bytes device_id = 1;
 }
 
-// Requests removal of all bonded BLE phones. Needs a validated phone once a
-// phone is validated for the identified car.
+// Requests removal of all bonded BLE phones, the sender included. Needs a phone
+// validated for the identified car and an open pairing window, and is answered,
+// like removing another phone (see RemovePairedPhoneCommand).
 message ClearPairedPhonesCommand {}
 
 // Adds a bonded BLE phone if it is not already present.
@@ -415,8 +428,8 @@ enum PhoneTrustLevel {
   // Not bonded: it can only pair, while the pairing window is open.
   PHONE_TRUST_LEVEL_NOT_BONDED = 1;
   // Bonded during a pairing window. It can send system commands, but no
-  // vehicle command, and it can't change the approval or remove a validated
-  // phone once a phone is validated for this car.
+  // vehicle command. It can't remove another phone, nor change the approval
+  // once a phone is validated for this car.
   PHONE_TRUST_LEVEL_BONDED = 2;
   // Bonded and validated in the identified car, by an in-car action that
   // proves it is the owner's (see StartPhoneValidationCommand). A validation
