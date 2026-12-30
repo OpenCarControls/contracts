@@ -89,6 +89,18 @@ message BasicState {
     DISTANCE_UNIT_MILES = 2;
   }
 
+  // Represent the unit the car displays tire pressures in.
+  enum TirePressureUnit {
+    // Unknown unit.
+    TIRE_PRESSURE_UNIT_UNSPECIFIED = 0;
+    // The car displays pressures in psi.
+    TIRE_PRESSURE_UNIT_PSI = 1;
+    // The car displays pressures in kPa.
+    TIRE_PRESSURE_UNIT_KPA = 2;
+    // The car displays pressures in bar.
+    TIRE_PRESSURE_UNIT_BAR = 3;
+  }
+
   // Odometer in kilometers.
   optional uint32 odometer = 1;
 
@@ -172,6 +184,23 @@ message BasicState {
   // The unit the car displays distances and speeds in. Distance and speed fields are always
   // in kilometers and km/h.
   optional DistanceUnit distance_unit = 36;
+
+  // Voltage of the 12 V (auxiliary) battery in volts. The car charges it while it is on or
+  // plugged in and charging, so it reads about 13.5 to 14.5 V then and lower once off.
+  optional float auxiliary_battery_voltage = 37;
+  // Tire pressures in kPa, unset until the tire sensors report, a minute or two into a drive.
+  // They come in steps of the unit the car displays, so round to a whole psi, a whole kPa or
+  // 0.1 bar to match its display.
+  // Front left tire pressure.
+  optional float front_left_tire_pressure_kpa = 38;
+  // Front right tire pressure.
+  optional float front_right_tire_pressure_kpa = 39;
+  // Rear left tire pressure.
+  optional float rear_left_tire_pressure_kpa = 40;
+  // Rear right tire pressure.
+  optional float rear_right_tire_pressure_kpa = 41;
+  // The unit the car displays tire pressures in. Pressure fields are always in kPa.
+  optional TirePressureUnit tire_pressure_unit = 42;
 }
 
 // Advanced state that can only be shared over BLE.
