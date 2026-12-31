@@ -1022,6 +1022,10 @@ BO_ 1215 HU_NAVI_V2_3_STUB_E: 8 Vector__XXX
    SG_ STUB_V2_3_CyclicCounter : 56|3@1+ (1,0) [0|7] "" Vector__XXX
    SG_ STUB_V2_3_LastStubAtOffset : 59|5@1+ (1,0) [0|31] "" Vector__XXX
 
+BO_ 1221 CHARGE_LIMIT_REQUEST: 8 Vector__XXX
+   SG_ AC_Charge_Limit_Request : 32|8@1+ (0.5,0) [0|127.5] "%" Vector__XXX
+   SG_ DC_Charge_Limit_Request : 40|8@1+ (0.5,0) [0|127.5] "%" Vector__XXX
+
 BO_ 1224 HU_TMU_E: 8 Vector__XXX
    SG_ HU_eCallStatus : 19|5@1+ (1,0) [0|31] "" Vector__XXX
    SG_ C_SHVU_DTC_Mode : 26|6@1+ (1,0) [0|63] "" Vector__XXX
@@ -1269,9 +1273,12 @@ CM_ SG_ 1174 Driver_Seat_Heating_Oper "Verified on an EV6 against CAN logs: driv
 CM_ SG_ 1141 Passenger_Seat_Heating_Oper "Verified on an EV6 against CAN logs: passenger seat heating level. 3 to 5 may be ventilation (not checked).";
 CM_ SG_ 1261 Precond_Request "Not an on/off request: 0x1F with bytes 5-6 at FF FF when no route is set, and route data (e.g. 08 48 00) when navigating to a DC charger, about 6 s before preconditioning starts. Probably route information for the BMU; the old value table (31 = On, 0 = Off) was backwards. wicant-i-precondition (github.com/L1Z3/wicant-i-precondition) overwrites bytes 5-7 with 10 A0 00 while it keeps preconditioning on. OpenCarControls sends a copy of each head-unit frame with those bytes, right after it, during its manual preconditioning (a tap cannot replace the frame).";
 CM_ SG_ 605 Cand_Heater_Power_25D "Candidate from EV6 CAN logs: 45-46 while the battery heater runs during preconditioning, matching the extra ~4.5 kW drawn from the battery, so probably 0.1 kW steps; 0 otherwise. Only seen in summer, so cabin heating may use it too.";
-CM_ SG_ 337 AC_Charge_Limit "Verified on an EV6 against CAN logs with timed notes: AC charge limit set in the head unit, applied about 3 s after the change. 0x1F9 bytes 2-3 carry the same pair.";
+CM_ SG_ 337 AC_Charge_Limit "Verified on an EV6 against CAN logs with timed notes: AC charge limit set in the head unit, shown within about 0.6 s of the request on the bus (CHARGE_LIMIT_REQUEST); the frame is sent every 0.6 s. 0x1F9 bytes 2-3 carry the same pair.";
 CM_ SG_ 337 DC_Charge_Limit "Verified on an EV6 against CAN logs with timed notes: DC charge limit set in the head unit.";
 CM_ SG_ 435 Cabin_Temperature "Verified on an EV6 against CAN logs with a thermometer next to the cabin sensor: about 1 C above it (10 to 20 C while heating); drops with the climate off.";
+CM_ BO_ 1221 "Verified on an EV6 against CAN logs with timed notes (log_30, car in Ready, 13 changes on the screen): the head unit's request to change a charge limit, FF FF FF FF <ac> <dc> FF FF, with FF for the limit that stays. Each change is normally three requests about 40 ms apart, then three frames with all bytes FF about 30 ms apart; nothing is sent between changes. The car shows the new limit in CHARGE_LIMITS within about 0.6 s. OpenCarControls sends three requests and three all-FF frames for its charge limit command. Ioniq 5 logs (github.com/tylerharvey/Ioniq5_CAN) have the same frame in Ready; with the car off and just woken, changes made remotely have 3F in byte 2 and both limits in one frame, so 3F probably marks a remote request. An Ioniq 6 log uses other bytes of this frame (4F in byte 0, 1F in byte 7, meaning unknown), so it is probably a general settings request where FF means no change.";
+CM_ SG_ 1221 AC_Charge_Limit_Request "Verified on an EV6 against CAN logs with timed notes: new AC charge limit, 50 to 100% in steps of 10 on the screen (0xA0 is 80%); 0xFF for no change.";
+CM_ SG_ 1221 DC_Charge_Limit_Request "Verified on an EV6 against CAN logs with timed notes: new DC charge limit, 50 to 100% in steps of 10 on the screen (0xB4 is 90%); 0xFF for no change.";
 CM_ SG_ 504 Charging_Time_To_Limit "Verified on an EV6 against CAN logs with timed notes: minutes to the charge limit for the charge in progress, AC and DC, as the cluster shows; 0 when not charging. Byte 6 was only set once (420 min).";
 CM_ SG_ 551 Outdoor_Temperature_F "Verified on an EV6 against CAN logs: outside temperature while the car displays Fahrenheit (44.5 F for 45 F shown, 7 C); 255 while it displays Celsius.";
 CM_ SG_ 898 DATC_TempDispUnitSta "Verified on an EV6 against CAN logs with timed notes: temperature display unit.";
