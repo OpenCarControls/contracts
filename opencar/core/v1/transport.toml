@@ -76,6 +76,26 @@ public_roots = [
   "USERTrust RSA Certification Authority",
 ]
 
+[commands]
+# How commands are answered and repeated, on every transport. See
+# docs/commands.md. How each vehicle command is delivered is in the vehicle's
+# meta.toml ([command_delivery]).
+#
+# The device ignores, unanswered, a command whose (source, message_id) pair it
+# saw in the last dedupe_window_seconds, on any transport. It remembers the last
+# dedupe_capacity commands. The window must be longer than every response
+# timeout below: the app only resends a command within its timeout.
+dedupe_window_seconds = 300
+dedupe_capacity = 16
+
+[commands.response_timeout_ms]
+# How long the app waits for a CommandResponse once the command is sent, by the
+# transport it was sent on. The relay gets longer: each way goes through the
+# broker, and the device may be on LTE.
+ble = 15000
+lan = 15000
+mqtt = 20000
+
 [wifi]
 # The WiFi network the app sets over BLE (SetWifiNetworkCommand) and the scan
 # (ScanWifiNetworksCommand). See docs/device-network.md.
