@@ -7,3 +7,14 @@ platform_id   = "0xF7544D7E"
 # Number of CAN buses this vehicle implementation requires.
 # xtask validates that the board config provides at least this many [[can_buses]] entries.
 can_bus_count = 1
+
+# How each command is delivered, by its field name in the BasicCommand /
+# AdvancedCommand oneof: "send_and_forget", "set_target" or "wait_for_ack"
+# (docs/commands.md). Every command must be listed: the firmware build fails
+# otherwise.
+[command_delivery.basic]
+door_lock = "set_target"
+
+[command_delivery.advanced]
+# A toggle: running it twice undoes it.
+toggle_custom_state1 = "wait_for_ack"

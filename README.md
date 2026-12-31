@@ -33,6 +33,8 @@ This project uses an **Envelope Pattern** to route messages.
 
 10. **[`docs/firmware-update.md`](docs/firmware-update.md) (Firmware Update):** How the app updates the device's firmware over BLE: the signed manifest that says which device an image is for, the transfer and how it resumes (`[firmware_update]` in `transport.toml`), who may update and when, going back to the previous firmware, and moving a device to another car.
 
+11. **[`docs/commands.md`](docs/commands.md) (Commands):** How each command is delivered (send and forget, set a target value, or wait for the answer), declared in each platform's `meta.toml`, what happens when the link changes before the answer, how long the app waits for it and how long the device remembers a command to ignore repeats (`[commands]` in `transport.toml`).
+
 This allows the core firmware to route messages without needing to understand the contents of the payload, keeping the codebase modular. The `platform_id` allows the final destination (like the mobile app) to know which schema to use for decoding.
 
 ## 🛠️ How to Use This Repository

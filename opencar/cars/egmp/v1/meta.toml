@@ -7,3 +7,18 @@ platform_id   = "0x79D7FCCA"
 # Number of CAN buses this vehicle implementation requires.
 # xtask validates that the board config provides at least this many [[can_buses]] entries.
 can_bus_count = 1 # TODO: Starts with 1 for now, but we will certainly use 2, maybe even 3.
+
+# How each command is delivered, by its field name in the BasicCommand /
+# AdvancedCommand oneof: "send_and_forget", "set_target" or "wait_for_ack"
+# (docs/commands.md). Every command must be listed: the firmware build fails
+# otherwise.
+[command_delivery.basic]
+door_lock_command = "set_target"
+charge_port_command = "set_target"
+flash_lights_command = "send_and_forget"
+climate_control_command = "set_target"
+window_command = "set_target"
+charge_limit_command = "set_target"
+
+[command_delivery.advanced]
+battery_preconditioning_command = "set_target"
